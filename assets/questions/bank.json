@@ -1,0 +1,446 @@
+{
+ "version": "câu mẫu tự soạn, 12/2026",
+ "sample": true,
+ "questions": [
+  {
+   "id": 9001,
+   "chapter": "rules",
+   "text": "Người đã uống rượu bia, trong hơi thở có nồng độ cồn, có được lái xe trên đường không?",
+   "options": [
+    "Được, nếu chỉ uống ít.",
+    "Được, nếu đi quãng đường ngắn.",
+    "Không được."
+   ],
+   "answer": 2,
+   "groups": [
+    "motorcycle",
+    "b1",
+    "car"
+   ],
+   "criticalIn": [
+    "motorcycle",
+    "b1",
+    "car"
+   ],
+   "explanation": "Luật Trật tự, an toàn giao thông đường bộ cấm lái xe khi trong máu hoặc hơi thở có nồng độ cồn, không có mức tối thiểu."
+  },
+  {
+   "id": 9002,
+   "chapter": "rules",
+   "text": "Người lái xe có được đua xe trái phép trên đường khi đường vắng không?",
+   "options": [
+    "Được, nếu là ban đêm.",
+    "Không được trong mọi trường hợp.",
+    "Được, nếu có người cảnh giới."
+   ],
+   "answer": 1,
+   "groups": [
+    "motorcycle",
+    "b1",
+    "car"
+   ],
+   "criticalIn": [
+    "motorcycle",
+    "b1",
+    "car"
+   ],
+   "explanation": "Đua xe trái phép bị nghiêm cấm, không phụ thuộc thời gian hay mật độ xe."
+  },
+  {
+   "id": 9003,
+   "chapter": "rules",
+   "text": "Người từ đủ bao nhiêu tuổi được cấp giấy phép lái xe hạng A1?",
+   "options": [
+    "16 tuổi.",
+    "18 tuổi.",
+    "21 tuổi."
+   ],
+   "answer": 1,
+   "groups": [
+    "motorcycle",
+    "b1",
+    "car"
+   ],
+   "criticalIn": [],
+   "explanation": "Đủ 16 tuổi chỉ được lái xe gắn máy. Hạng A1 cần đủ 18 tuổi."
+  },
+  {
+   "id": 9004,
+   "chapter": "rules",
+   "text": "Khi hiệu lệnh của người điều khiển giao thông khác với đèn tín hiệu, người lái xe phải theo hiệu lệnh nào?",
+   "options": [
+    "Đèn tín hiệu.",
+    "Người điều khiển giao thông.",
+    "Biển báo hiệu."
+   ],
+   "answer": 1,
+   "groups": [
+    "motorcycle",
+    "b1",
+    "car"
+   ],
+   "criticalIn": [],
+   "explanation": "Hiệu lệnh của người điều khiển giao thông có giá trị cao nhất."
+  },
+  {
+   "id": 9005,
+   "chapter": "rules",
+   "text": "Tại nơi đường giao nhau không có báo hiệu đi theo vòng xuyến, người lái xe phải nhường đường thế nào?",
+   "options": [
+    "Nhường xe đến từ bên phải.",
+    "Nhường xe đến từ bên trái.",
+    "Xe lớn hơn được đi trước."
+   ],
+   "answer": 0,
+   "groups": [
+    "motorcycle",
+    "b1",
+    "car"
+   ],
+   "criticalIn": [],
+   "explanation": "Không có vòng xuyến thì nhường đường cho xe đi đến từ bên phải."
+  },
+  {
+   "id": 9006,
+   "chapter": "rules",
+   "text": "Đèn tín hiệu màu đỏ có ý nghĩa gì?",
+   "options": [
+    "Được đi nhưng phải giảm tốc độ.",
+    "Cấm đi, phải dừng trước vạch dừng.",
+    "Được đi nếu không có xe khác."
+   ],
+   "answer": 1,
+   "groups": [
+    "motorcycle",
+    "b1",
+    "car"
+   ],
+   "criticalIn": [],
+   "explanation": "Đèn đỏ là cấm đi. Nếu không có vạch dừng thì dừng trước đèn tín hiệu theo chiều đi."
+  },
+  {
+   "id": 9007,
+   "chapter": "rules",
+   "text": "Người ngồi trên xe mô tô phải đội mũ bảo hiểm như thế nào?",
+   "options": [
+    "Đội mũ và cài quai đúng quy cách.",
+    "Chỉ người lái phải đội.",
+    "Chỉ cần đội khi đi trên quốc lộ."
+   ],
+   "answer": 0,
+   "groups": [
+    "motorcycle",
+    "b1",
+    "car"
+   ],
+   "criticalIn": [],
+   "explanation": "Cả người lái và người được chở đều phải đội mũ bảo hiểm và cài quai đúng quy cách."
+  },
+  {
+   "id": 9008,
+   "chapter": "culture",
+   "text": "Khi gặp vụ tai nạn giao thông có người bị thương, người có mặt nên làm gì?",
+   "options": [
+    "Tiếp tục đi để tránh liên quan.",
+    "Giúp đỡ, cứu chữa người bị nạn và báo cơ quan chức năng.",
+    "Quay phim rồi rời đi."
+   ],
+   "answer": 1,
+   "groups": [
+    "motorcycle",
+    "b1",
+    "car"
+   ],
+   "criticalIn": [],
+   "explanation": "Người có mặt có trách nhiệm giúp đỡ người bị nạn và báo tin cho cơ quan chức năng."
+  },
+  {
+   "id": 9009,
+   "chapter": "culture",
+   "text": "Số điện thoại gọi lực lượng phòng cháy, chữa cháy và cứu nạn, cứu hộ là số nào?",
+   "options": [
+    "113.",
+    "114.",
+    "115."
+   ],
+   "answer": 1,
+   "groups": [
+    "motorcycle",
+    "b1",
+    "car"
+   ],
+   "criticalIn": [],
+   "explanation": "113 là công an, 114 là chữa cháy và cứu nạn, 115 là cấp cứu y tế."
+  },
+  {
+   "id": 9010,
+   "chapter": "driving",
+   "text": "Khi phanh xe mô tô trên đường, cách nào an toàn hơn?",
+   "options": [
+    "Chỉ dùng phanh trước.",
+    "Chỉ dùng phanh sau.",
+    "Giảm ga và dùng đồng thời phanh trước, phanh sau."
+   ],
+   "answer": 2,
+   "groups": [
+    "motorcycle",
+    "b1",
+    "car"
+   ],
+   "criticalIn": [],
+   "explanation": "Dùng cả hai phanh giúp xe giảm tốc nhanh và ít mất cân bằng."
+  },
+  {
+   "id": 9011,
+   "chapter": "driving",
+   "text": "Khi lái xe trên đường trơn trượt, người lái cần làm gì?",
+   "options": [
+    "Đi chậm, giữ khoảng cách và tránh phanh gấp.",
+    "Tăng tốc để qua nhanh.",
+    "Đánh lái mạnh để bánh xe bám đường."
+   ],
+   "answer": 0,
+   "groups": [
+    "motorcycle",
+    "b1",
+    "car"
+   ],
+   "criticalIn": [],
+   "explanation": "Phanh gấp hoặc đánh lái mạnh trên đường trơn dễ làm xe mất lái."
+  },
+  {
+   "id": 9012,
+   "chapter": "driving",
+   "text": "Khi xuống dốc dài bằng ô tô, người lái nên làm gì?",
+   "options": [
+    "Về số 0 để tiết kiệm nhiên liệu.",
+    "Về số thấp, kết hợp phanh để giữ tốc độ.",
+    "Tắt động cơ."
+   ],
+   "answer": 1,
+   "groups": [
+    "car"
+   ],
+   "criticalIn": [],
+   "explanation": "Số thấp giúp hãm xe bằng động cơ, tránh phanh quá nóng và mất tác dụng."
+  },
+  {
+   "id": 9013,
+   "chapter": "vehicle",
+   "text": "Dây đai an toàn trên ô tô có tác dụng gì?",
+   "options": [
+    "Giữ người ngồi không bị lao về trước khi va chạm.",
+    "Giúp ghế ngồi êm hơn.",
+    "Giảm tiêu hao nhiên liệu."
+   ],
+   "answer": 0,
+   "groups": [
+    "car"
+   ],
+   "criticalIn": [],
+   "explanation": "Dây đai giữ chặt người ngồi trên ghế khi xe dừng đột ngột."
+  },
+  {
+   "id": 9014,
+   "chapter": "vehicle",
+   "text": "Hệ thống phanh của ô tô có công dụng gì?",
+   "options": [
+    "Tăng công suất động cơ.",
+    "Giảm tốc độ, dừng xe và giữ xe đứng yên.",
+    "Đổi hướng chuyển động của xe."
+   ],
+   "answer": 1,
+   "groups": [
+    "car"
+   ],
+   "criticalIn": [],
+   "explanation": "Đổi hướng là việc của hệ thống lái, còn phanh dùng để giảm tốc và giữ xe đứng yên."
+  },
+  {
+   "id": 9015,
+   "chapter": "signs",
+   "text": "Biển này có ý nghĩa gì?",
+   "options": [
+    "Đường cấm mọi loại xe.",
+    "Cấm đi ngược chiều.",
+    "Dừng lại."
+   ],
+   "answer": 1,
+   "groups": [
+    "motorcycle",
+    "b1",
+    "car"
+   ],
+   "criticalIn": [],
+   "explanation": "Biển P.102 cấm xe đi vào theo chiều đặt biển, trừ xe ưu tiên.",
+   "image": "assets/signs/P.102.svg"
+  },
+  {
+   "id": 9016,
+   "chapter": "signs",
+   "text": "Gặp biển này, người lái xe phải làm gì?",
+   "options": [
+    "Dừng lại trước biển hoặc trước vạch dừng.",
+    "Chỉ cần giảm tốc độ.",
+    "Được đi thẳng không cần dừng."
+   ],
+   "answer": 0,
+   "groups": [
+    "motorcycle",
+    "b1",
+    "car"
+   ],
+   "criticalIn": [],
+   "explanation": "Biển R.122 buộc các xe dừng lại, và chỉ đi tiếp khi an toàn.",
+   "image": "assets/signs/R.122.svg"
+  },
+  {
+   "id": 9017,
+   "chapter": "signs",
+   "text": "Số trên biển này cho biết điều gì?",
+   "options": [
+    "Tốc độ tối thiểu 50 km/h.",
+    "Tốc độ tối đa cho phép 50 km/h.",
+    "Hết hạn chế tốc độ."
+   ],
+   "answer": 1,
+   "groups": [
+    "motorcycle",
+    "b1",
+    "car"
+   ],
+   "criticalIn": [],
+   "explanation": "Biển P.127 có viền đỏ, nền trắng và ghi tốc độ tối đa.",
+   "image": "assets/signs/P.127.svg"
+  },
+  {
+   "id": 9018,
+   "chapter": "signs",
+   "text": "Biển này báo hiệu điều gì?",
+   "options": [
+    "Giao nhau với đường ưu tiên.",
+    "Giao nhau với đường không ưu tiên.",
+    "Đường một chiều."
+   ],
+   "answer": 0,
+   "groups": [
+    "motorcycle",
+    "b1",
+    "car"
+   ],
+   "criticalIn": [],
+   "explanation": "Biển W.208 nhắc bạn sắp gặp đường ưu tiên và phải nhường đường.",
+   "image": "assets/signs/W.208.svg"
+  },
+  {
+   "id": 9019,
+   "chapter": "signs",
+   "text": "Biển này cấm việc gì?",
+   "options": [
+    "Chỉ cấm đỗ xe.",
+    "Cấm dừng xe và đỗ xe.",
+    "Cấm vượt."
+   ],
+   "answer": 1,
+   "groups": [
+    "motorcycle",
+    "b1",
+    "car"
+   ],
+   "criticalIn": [],
+   "explanation": "Hai gạch chéo là cấm cả dừng và đỗ. Một gạch chéo chỉ cấm đỗ.",
+   "image": "assets/signs/P.130.svg"
+  },
+  {
+   "id": 9020,
+   "chapter": "signs",
+   "text": "Biển này có ý nghĩa gì?",
+   "options": [
+    "Đường một chiều.",
+    "Bắt đầu đường ưu tiên.",
+    "Nơi đỗ xe."
+   ],
+   "answer": 1,
+   "groups": [
+    "motorcycle",
+    "b1",
+    "car"
+   ],
+   "criticalIn": [],
+   "explanation": "Biển I.401 báo bạn đang vào đường ưu tiên.",
+   "image": "assets/signs/I.401.svg"
+  },
+  {
+   "id": 9021,
+   "chapter": "situations",
+   "text": "Bạn sắp đi thẳng qua ngã tư, đèn vừa chuyển sang vàng và xe còn cách vạch dừng đủ xa để dừng an toàn. Bạn làm gì?",
+   "options": [
+    "Tăng tốc cho kịp qua.",
+    "Dừng lại trước vạch dừng.",
+    "Bấm còi rồi đi tiếp."
+   ],
+   "answer": 1,
+   "groups": [
+    "motorcycle",
+    "b1",
+    "car"
+   ],
+   "criticalIn": [],
+   "explanation": "Đèn vàng phải dừng trước vạch dừng, trừ khi đã đi trên vạch hoặc đã qua vạch."
+  },
+  {
+   "id": 9022,
+   "chapter": "situations",
+   "text": "Xe cứu thương đang làm nhiệm vụ, bật còi và đèn, đi phía sau xe bạn. Bạn làm gì?",
+   "options": [
+    "Giảm tốc độ, đi sát lề đường bên phải hoặc dừng lại để nhường đường.",
+    "Giữ nguyên làn và tốc độ.",
+    "Tăng tốc chạy trước xe cứu thương."
+   ],
+   "answer": 0,
+   "groups": [
+    "motorcycle",
+    "b1",
+    "car"
+   ],
+   "criticalIn": [],
+   "explanation": "Phải nhanh chóng giảm tốc, tránh sát lề phải hoặc dừng lại, không cản trở xe ưu tiên."
+  },
+  {
+   "id": 9023,
+   "chapter": "situations",
+   "text": "Bạn muốn rẽ phải và có người đi bộ đang qua đường trên vạch dành cho người đi bộ. Bạn làm gì?",
+   "options": [
+    "Bấm còi để họ dừng lại.",
+    "Lách qua phía trước họ.",
+    "Nhường cho người đi bộ qua hết rồi mới rẽ."
+   ],
+   "answer": 2,
+   "groups": [
+    "motorcycle",
+    "b1",
+    "car"
+   ],
+   "criticalIn": [],
+   "explanation": "Tại vạch dành cho người đi bộ, xe phải nhường đường cho người đang qua."
+  },
+  {
+   "id": 9024,
+   "chapter": "situations",
+   "text": "Hai xe đi ngược chiều gặp nhau trên đường dốc hẹp. Xe nào phải nhường?",
+   "options": [
+    "Xe đang lên dốc.",
+    "Xe đang xuống dốc.",
+    "Xe nhỏ hơn."
+   ],
+   "answer": 1,
+   "groups": [
+    "motorcycle",
+    "b1",
+    "car"
+   ],
+   "criticalIn": [],
+   "explanation": "Xe xuống dốc phải nhường đường cho xe đang lên dốc."
+  }
+ ]
+}

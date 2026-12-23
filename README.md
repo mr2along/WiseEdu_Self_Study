@@ -1,0 +1,62 @@
+# WiseEdu GPLX
+
+App Android ôn thi lý thuyết giấy phép lái xe Việt Nam, viết bằng Flutter. App chạy không cần mạng; mạng chỉ dùng cho quảng cáo và mua gói Pro.
+
+## Chức năng
+
+- Ôn câu hỏi theo sáu chương, chấm ngay và có giải thích.
+- Thi thử tính giờ theo đúng số câu, thời gian và điểm đạt của từng hạng A1, A, B1, B, C1, C, D.
+- Ôn riêng câu điểm liệt, câu hay sai và câu đã lưu.
+- Tra cứu biển báo, con số và quy tắc cần nhớ.
+- Lưu tiến độ và lịch sử thi trên máy.
+- Quảng cáo AdMob và gói Pro mua một lần để tắt quảng cáo.
+
+## Cấu trúc đề đổi từ 1/3/2027
+
+Thông tư 108/2026/TT-BCA tăng số câu và bỏ câu điểm liệt. App chọn cấu trúc theo ngày thi người học nhập, hoặc theo ngày hiện tại.
+
+| Hạng | Đến hết 28/2/2027 (câu / phút / đạt) | Từ 1/3/2027 |
+|---|---|---|
+| A1 | 25 / 19 / 21 | 40 / 27 / 36 |
+| A | 25 / 19 / 23 | 40 / 27 / 36 |
+| B1 | 25 / 19 / 23 | 50 / 33 / 45 |
+| B | 30 / 20 / 27 | 50 / 33 / 45 |
+| C1 | 35 / 22 / 32 | 60 / 40 / 54 |
+| C | 40 / 24 / 36 | 70 / 47 / 63 |
+| D1, D2, D | 45 / 26 / 41 | 80 / 53 / 72 |
+
+Cách chia chương trước 1/3/2027 lấy từ Công văn 2262/CSGT-P5. Cách chia sau ngày đó là **ước lượng theo tỉ lệ cũ**, cần sửa trong `lib/exam/exam_rules.dart` khi có hướng dẫn chính thức. Số liệu mới lấy từ báo chí, chưa đối chiếu với toàn văn thông tư.
+
+## Dữ liệu câu hỏi
+
+`assets/questions/bank.json` đang chứa **24 câu mẫu tự soạn**, có `"sample": true`. Không phát hành app khi còn dữ liệu mẫu. Khi thay bằng bộ chính thức, bỏ cờ `sample`; test sẽ kiểm tra đủ 600 câu, 250 câu xe máy, 300 câu B1 và số câu điểm liệt.
+
+Hình biển báo được vẽ lại bằng `tools/build_signs.py`.
+
+## Chạy và build
+
+Cần Flutter 3.50.4 trở lên.
+
+```sh
+flutter pub get
+flutter test
+flutter run
+flutter build apk --release
+```
+
+GitHub Actions build APK cho mỗi lần push; tải file ở mục Artifacts của lần chạy.
+
+## Trước khi phát hành
+
+1. Chốt `applicationId` trong `android/app/build.gradle.kts`. Không đổi được sau khi đã đăng lên Google Play.
+2. Tạo khóa ký và `android/key.properties` gồm `storeFile`, `storePassword`, `keyAlias`, `keyPassword`. File này đã bị git bỏ qua.
+3. Tạo sản phẩm mua một lần `pro_lifetime` trên Play Console.
+4. Build với mã AdMob thật. Nếu bỏ qua, app dùng quảng cáo thử và không có doanh thu.
+
+```sh
+ORG_GRADLE_PROJECT_ADMOB_APP_ID=<mã ứng dụng> flutter build appbundle --release \
+  --dart-define=ADMOB_BANNER_ID=<mã banner> \
+  --dart-define=ADMOB_INTERSTITIAL_ID=<mã toàn màn hình>
+```
+
+5. Viết chính sách quyền riêng tư và khai báo Data safety cho AdMob.
