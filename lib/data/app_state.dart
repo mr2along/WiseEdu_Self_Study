@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../exam/exam.dart';
 import '../exam/exam_rules.dart';
+import '../study/study_plan.dart';
 import 'models.dart';
 import 'question_bank.dart';
 
@@ -42,13 +43,18 @@ class ExamRecord {
 
 /// Lựa chọn và tiến độ của người học, lưu ngay trên máy.
 class AppState extends ChangeNotifier {
-  AppState(this.bank, this._prefs) {
+  AppState(this.bank, this._prefs, {DateTime Function()? clock})
+    : _now = clock ?? DateTime.now {
     final license = _prefs.getString(_kLicense);
     _license = LicenseClass.values.asNameMap()[license] ?? LicenseClass.a1;
     final date = _prefs.getString(_kExamDate);
     _examDate = date == null ? null : DateTime.tryParse(date);
     (jsonDecode(_prefs.getString(_kAnswers) ?? '{}') as Map<String, dynamic>)
         .forEach((id, ok) => _answers[int.parse(id)] = ok as bool);
+    (jsonDecode(_prefs.getString(_kReviews) ?? '{}') as Map<String, dynamic>)
+        .forEach(
+          (id, r) => _reviews[int.parse(id)] = Review.fromJson(r as List),
+        );
     _saved.addAll((_prefs.getStringList(_kSaved) ?? []).map(int.parse));
     _exams.addAll(
       (_prefs.getStringList(_kExams) ?? []).map(
@@ -60,16 +66,19 @@ class AppState extends ChangeNotifier {
   static const _kLicense = 'license';
   static const _kExamDate = 'exam_date';
   static const _kAnswers = 'answers';
+  static const _kReviews = 'reviews';
   static const _kSaved = 'saved';
   static const _kExams = 'exams';
   static const _maxExams = 50;
 
   final QuestionBank bank;
   final SharedPreferences _prefs;
+  final DateTime Function() _now;
 
   late LicenseClass _license;
   DateTime? _examDate;
   final Map<int, bool> _answers = {};
+  final Map<int, Review> _reviews = {};
   final Set<int> _saved = {};
   final List<ExamRecord> _exams = [];
 
@@ -77,8 +86,8 @@ class AppState extends ChangeNotifier {
   DateTime? get examDate => _examDate;
 
   /// Quy tắc theo ngày thi đã chọn, hoặc hôm nay nếu chưa chọn.
-  ExamRules get rules => ExamRules.of(_license, _examDate ?? DateTime.now());
-  bool get usesNewFormat => ExamRules.isNewFormat(_examDate ?? DateTime.now());
+  ExamRules get rules => ExamRules.of(_license, _examDate ?? _now());
+  bool get usesNewFormat => ExamRules.isNewFormat(_examDate ?? _now());
 
   List<Question> get questions => bank.forLicense(_license);
   List<Question> get critical =>
@@ -88,6 +97,26 @@ class AppState extends ChangeNotifier {
   List<Question> get saved =>
       questions.where((q) => _saved.contains(q.id)).toList();
   List<ExamRecord> get exams => List.unmodifiable(_exams.reversed);
+
+  /// Bài học hôm nay theo ngày thi và lịch ôn từng câu.
+  StudyPlan get plan => StudyPlan.build(
+    license: _license,
+    questions: questions,
+    reviewOf: (id) => _reviews[id],
+    today: dayNumber(_now()),
+    examDay: _examDate == null ? null : dayNumber(_examDate!),
+  );
+
+  /// Câu nghe được mà không cần nhìn hình: câu sai trước, rồi câu chưa học.
+  List<Question> get listeningQuestions {
+    int rank(Question q) => switch (_answers[q.id]) {
+      false => 0,
+      null => 1,
+      true => 2,
+    };
+    final list = questions.where((q) => q.image == null).toList();
+    return [for (var r = 0; r < 3; r++) ...list.where((q) => rank(q) == r)];
+  }
 
   bool isSaved(int id) => _saved.contains(id);
 
@@ -114,9 +143,18 @@ class AppState extends ChangeNotifier {
   }
 
   void recordAnswer(Question question, int choice) {
-    _answers[question.id] = choice == question.answer;
+    _record(question.id, correct: choice == question.answer);
     _saveAnswers();
     notifyListeners();
+  }
+
+  void _record(int id, {required bool correct}) {
+    _answers[id] = correct;
+    _reviews[id] = Review.next(
+      _reviews[id],
+      correct: correct,
+      today: dayNumber(_now()),
+    );
   }
 
   void toggleSaved(int id) {
@@ -128,11 +166,11 @@ class AppState extends ChangeNotifier {
   void recordExam(Exam exam, ExamResult result, Map<int, int> answers) {
     // Câu bỏ trống tính là sai trong đề và cũng vào danh sách ôn lại.
     for (final q in exam.questions) {
-      _answers[q.id] = answers[q.id] == q.answer;
+      _record(q.id, correct: answers[q.id] == q.answer);
     }
     _exams.add(
       ExamRecord(
-        time: DateTime.now(),
+        time: _now(),
         license: exam.license,
         correct: result.correct,
         total: result.total,
@@ -147,16 +185,23 @@ class AppState extends ChangeNotifier {
 
   void resetProgress() {
     _answers.clear();
+    _reviews.clear();
     _exams.clear();
     _saveAnswers();
     _saveExams();
     notifyListeners();
   }
 
-  void _saveAnswers() => _prefs.setString(
-    _kAnswers,
-    jsonEncode(_answers.map((id, ok) => MapEntry('$id', ok))),
-  );
+  void _saveAnswers() {
+    _prefs.setString(
+      _kAnswers,
+      jsonEncode(_answers.map((id, ok) => MapEntry('$id', ok))),
+    );
+    _prefs.setString(
+      _kReviews,
+      jsonEncode(_reviews.map((id, r) => MapEntry('$id', r.toJson()))),
+    );
+  }
 
   void _saveExams() => _prefs.setStringList(_kExams, [
     for (final e in _exams) jsonEncode(e.toJson()),

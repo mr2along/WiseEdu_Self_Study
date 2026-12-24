@@ -4,12 +4,14 @@ App Android ôn thi lý thuyết giấy phép lái xe Việt Nam, viết bằng 
 
 ## Chức năng
 
+- Học tự động: mỗi ngày app xếp sẵn câu cần ôn và câu mới theo ngày thi, tự chuyển câu, câu sai tự quay lại.
+- Nghe câu hỏi và đáp án bằng giọng đọc tiếng Việt có trên máy.
 - Ôn câu hỏi theo sáu chương, chấm ngay sau khi chọn.
 - Thi thử tính giờ theo đúng số câu, thời gian và điểm đạt của từng hạng A1, A, B1, B, C1, C, D.
 - Ôn riêng câu điểm liệt, câu hay sai và câu đã lưu.
 - Tra cứu biển báo, con số và quy tắc cần nhớ.
 - Lưu tiến độ và lịch sử thi trên máy.
-- Quảng cáo AdMob và gói Pro mua một lần để tắt quảng cáo.
+- Quảng cáo AdMob và gói Pro mua một lần: tắt quảng cáo, dùng phần học tự động sau 7 ngày thử. Khi `pro_lifetime` chưa được bán trên Play Console, phần học tự động không bị khóa.
 
 ## Cấu trúc đề đổi từ 1/3/2027
 

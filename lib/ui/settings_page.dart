@@ -56,9 +56,10 @@ class _SettingsPageState extends State<SettingsPage> {
                   subtitle: Text(
                     pro.message ??
                         (pro.isPro
-                            ? 'Quảng cáo đã tắt trên máy này.'
-                            : 'Mua một lần, tắt hết quảng cáo. '
-                                  'Mọi phần học vẫn miễn phí.'),
+                            ? 'Đã tắt quảng cáo và mở phần học tự động.'
+                            : 'Mua một lần: tắt quảng cáo, dùng lâu dài phần học '
+                                  'tự động. Ôn theo chương và thi thử luôn '
+                                  'miễn phí.'),
                   ),
                   trailing: pro.isPro
                       ? null

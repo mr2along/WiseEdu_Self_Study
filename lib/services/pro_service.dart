@@ -4,7 +4,8 @@ import 'package:flutter/foundation.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Gói Pro mua một lần để tắt quảng cáo.
+/// Gói Pro mua một lần: tắt quảng cáo và mở phần học tự động sau khi hết
+/// thời gian dùng thử.
 ///
 /// Sản phẩm phải được tạo trên Play Console với đúng mã [productId]. Giao dịch
 /// chỉ được kiểm tra trên máy, chưa xác minh qua máy chủ.
@@ -12,7 +13,10 @@ class ProService extends ChangeNotifier {
   ProService(this._prefs) : _isPro = _prefs.getBool(_kPro) ?? false;
 
   static const productId = 'pro_lifetime';
+  static const trialDays = 7;
   static const _kPro = 'pro';
+  static const _kTrialStart = 'trial_start';
+  static const _kOnSale = 'pro_on_sale';
 
   final SharedPreferences _prefs;
   bool _isPro;
@@ -25,6 +29,32 @@ class ProService extends ChangeNotifier {
   /// Giá do Google Play trả về, null nếu chưa bán được trên máy này.
   String? get price => _product?.price;
   String? get message => _message;
+
+  int get _trialLeft {
+    final start = DateTime.tryParse(_prefs.getString(_kTrialStart) ?? '');
+    if (start == null) return trialDays;
+    return trialDays - DateTime.now().difference(start).inDays;
+  }
+
+  /// Chỉ khóa khi gói Pro đã thật sự được bán, để người dùng luôn có cách mở.
+  bool get _enforced => !_isPro && (_prefs.getBool(_kOnSale) ?? false);
+
+  bool get autoStudyLocked => _enforced && _trialLeft <= 0;
+
+  /// Dòng ghi chú cạnh phần học tự động, null khi không có gì cần báo.
+  String? get autoStudyNote => !_enforced
+      ? null
+      : _trialLeft > 0
+      ? 'Dùng thử còn $_trialLeft ngày, sau đó thuộc gói Pro.'
+      : 'Đã hết dùng thử. Mua gói Pro để học tiếp phần này.';
+
+  /// Bắt đầu tính ngày dùng thử ở lần mở đầu tiên. Trả về false nếu đã khóa.
+  bool useAutoStudy() {
+    if (_prefs.getString(_kTrialStart) == null) {
+      _prefs.setString(_kTrialStart, DateTime.now().toIso8601String());
+    }
+    return !autoStudyLocked;
+  }
 
   static bool get _supported =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
@@ -40,6 +70,7 @@ class ProService extends ChangeNotifier {
       if (!await store.isAvailable()) return;
       final response = await store.queryProductDetails({productId});
       _product = response.productDetails.firstOrNull;
+      if (_product != null) await _prefs.setBool(_kOnSale, true);
       notifyListeners();
       if (!_isPro) await store.restorePurchases();
     } catch (e) {

@@ -9,6 +9,7 @@ import 'exam_page.dart';
 import 'practice_page.dart';
 import 'settings_page.dart';
 import 'signs_page.dart';
+import 'study_panel.dart';
 import 'tips_page.dart';
 
 String formatDate(DateTime d) => '${d.day}/${d.month}/${d.year}';
@@ -83,8 +84,12 @@ class HomePage extends StatelessWidget {
               ],
             ),
           ),
+          const Padding(
+            padding: EdgeInsets.fromLTRB(16, 12, 16, 20),
+            child: StudyPanel(),
+          ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            padding: const EdgeInsets.symmetric(horizontal: 16),
             child: _ExamPanel(
               state: state,
               onStart: () => _startExam(context, state),
