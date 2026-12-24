@@ -59,6 +59,8 @@ Mục **Xem đường thật** mở `StreetViewActivity` của Android. Để b�
 3. Đặt hạn mức và cảnh báo ngân sách. Google miễn phí 5.000 lượt mở Street View mỗi tháng, sau đó 14 USD cho 1.000 lượt (giá tra ngày 24/12/2026).
 4. Build kèm khóa: `ORG_GRADLE_PROJECT_MAPS_API_KEY=<khóa> flutter build apk --release`.
 
+Người học giữ Ga và Phanh, xoay vô lăng để rẽ. Giữa hai ảnh, khung nhìn phóng dần rồi mới chuyển ảnh; đây vẫn là chuỗi ảnh chụp, không phải video. Phần tính toán nằm trong `StreetDriver.kt`, kiểm tra bằng `./gradlew :app:testDebugUnitTest` trong thư mục `android/` (chạy sau lần `flutter build` đầu tiên). Mỗi lần mở màn hình chỉ tạo một khung Street View vì Google tính phí theo khung.
+
 Không có khóa thì app vẫn build được và mục này bị khóa. Điều khoản Google cấm lưu ảnh Street View và cấm đặt ảnh cạnh bản đồ không phải của Google.
 
 ## Chạy và build

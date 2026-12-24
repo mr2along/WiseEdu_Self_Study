@@ -75,4 +75,5 @@ flutter {
 
 dependencies {
     implementation("com.google.android.gms:play-services-maps:20.1.0")
+    testImplementation("junit:junit:4.13.2")
 }

@@ -160,8 +160,8 @@ class _DriveMenuPageState extends State<DriveMenuPage> {
                 const SizedBox(height: 4),
                 Text(
                   _hasStreetView
-                      ? 'Đi dọc tuyến đường bằng ảnh Google Street View. '
-                            'Cần có mạng.'
+                      ? 'Lái trên ảnh Google Street View bằng vô lăng, ga và '
+                            'phanh. Cần có mạng.'
                       : 'Chưa dùng được: bản này chưa có khóa Google Maps.',
                 ),
                 const SizedBox(height: 12),

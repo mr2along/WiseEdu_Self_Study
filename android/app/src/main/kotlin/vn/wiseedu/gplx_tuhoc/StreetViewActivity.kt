@@ -1,17 +1,17 @@
 package vn.wiseedu.gplx_tuhoc
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.graphics.Color
-import android.os.Build
+import android.location.Geocoder
+import android.location.Location
 import android.os.Bundle
-import android.os.Handler
-import android.os.Looper
-import android.view.Gravity
-import android.view.View
-import android.view.WindowInsets
-import android.widget.Button
-import android.widget.LinearLayout
-import android.widget.TextView
+import android.text.InputType
+import android.view.Choreographer
+import android.view.WindowManager
+import android.view.inputmethod.EditorInfo
+import android.widget.EditText
+import android.widget.FrameLayout
 import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.GoogleMap
 import com.google.android.gms.maps.MapView
@@ -19,248 +19,374 @@ import com.google.android.gms.maps.StreetViewPanorama
 import com.google.android.gms.maps.StreetViewPanoramaOptions
 import com.google.android.gms.maps.StreetViewPanoramaView
 import com.google.android.gms.maps.model.BitmapDescriptorFactory
+import com.google.android.gms.maps.model.CameraPosition
 import com.google.android.gms.maps.model.LatLng
 import com.google.android.gms.maps.model.Marker
 import com.google.android.gms.maps.model.MarkerOptions
+import com.google.android.gms.maps.model.Polyline
+import com.google.android.gms.maps.model.PolylineOptions
 import com.google.android.gms.maps.model.StreetViewPanoramaCamera
+import com.google.android.gms.maps.model.StreetViewPanoramaLocation
 import com.google.android.gms.maps.model.StreetViewSource
-import kotlin.math.abs
+import java.io.IOException
+import java.util.Locale
+import kotlin.concurrent.thread
+import kotlin.math.cos
+import kotlin.math.min
+import kotlin.math.sin
 
 /**
- * Đi dọc đường thật bằng Street View: ảnh ở trên, bản đồ Google ở dưới.
+ * Lái dọc đường thật bằng Street View, bản đồ Google bám theo xe.
  *
  * Google tính phí mỗi lần tạo khung Street View, nên cả màn hình chỉ dùng một
- * khung. Nút điều khiển nằm giữa hai phần để không che logo Google, và không
- * lưu ảnh vì điều khoản cấm.
+ * khung. Không tải trước hay lưu ảnh vì điều khoản cấm.
  */
-class StreetViewActivity : Activity() {
-    private lateinit var streetView: StreetViewPanoramaView
+class StreetViewActivity : Activity(), StreetViewScreen.Actions, Choreographer.FrameCallback {
+    private lateinit var roadView: StreetViewPanoramaView
     private lateinit var mapView: MapView
-    private lateinit var status: TextView
-    private lateinit var goButton: Button
-    private val handler = Handler(Looper.getMainLooper())
+    private lateinit var screen: StreetViewScreen
+    private lateinit var head: HeadTracker
+    private val driver = StreetDriver()
     private var panorama: StreetViewPanorama? = null
     private var map: GoogleMap? = null
     private var marker: Marker? = null
-    private var position = DEFAULT_POSITION
-    private var going = false
-    private val advance = Runnable { goForward() }
+    private var trail: Polyline? = null
+    private val visited = mutableListOf<LatLng>()
+    private var position = PLACES.first().second
+    private var links = emptyList<RoadLink>()
 
+    /** Vừa chuyển tới nơi khác, chưa phải do xe chạy tới. */
+    private var relocating = true
+    private var loadingSince = 0L
+    private var lastFrame = 0L
+    private var frames = 0
+    private var followMap = true
+
+    @Suppress("DEPRECATION")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         val saved = getPreferences(MODE_PRIVATE)
-        position = LatLng(
-            Double.fromBits(saved.getLong(KEY_LAT, DEFAULT_POSITION.latitude.toBits())),
-            Double.fromBits(saved.getLong(KEY_LNG, DEFAULT_POSITION.longitude.toBits())),
-        )
-        buildLayout()
-        streetView.onCreate(savedInstanceState?.getBundle(KEY_PANORAMA))
-        mapView.onCreate(savedInstanceState?.getBundle(KEY_MAP))
-        streetView.getStreetViewPanoramaAsync(::onPanoramaReady)
-        mapView.getMapAsync(::onMapReady)
-    }
-
-    private fun buildLayout() {
-        streetView = StreetViewPanoramaView(
+        if (saved.contains(KEY_LAT)) {
+            position = LatLng(
+                Double.fromBits(saved.getLong(KEY_LAT, 0)),
+                Double.fromBits(saved.getLong(KEY_LNG, 0)),
+            )
+        }
+        head = HeadTracker(this) { windowManager.defaultDisplay.rotation }
+        roadView = StreetViewPanoramaView(
             this,
             StreetViewPanoramaOptions().position(position, SEARCH_RADIUS, StreetViewSource.OUTDOOR),
         )
         mapView = MapView(this)
-        status = TextView(this).apply {
-            text = "Đang tải ảnh đường..."
-            setTextColor(Color.WHITE)
-            textSize = 14f
-            gravity = Gravity.CENTER
-            setPadding(dp(12), dp(8), dp(12), 0)
-        }
-        goButton = button("Đi") { setGoing(!going) }
-        val controls = LinearLayout(this).apply {
-            setPadding(dp(6), dp(2), dp(6), dp(6))
-            addView(button("Thoát") { finish() }, weighted(1f))
-            addView(button("◀ Trái") { turn(-TURN_STEP) }, weighted(1f))
-            addView(goButton, weighted(1.2f))
-            addView(button("Phải ▶") { turn(TURN_STEP) }, weighted(1f))
-        }
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.rgb(28, 33, 48))
-            addView(streetView, stretched(1.2f))
-            addView(status, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
-            addView(controls, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
-            addView(mapView, stretched(1f))
-        }
-        // Android 15 vẽ tràn viền, nên chừa chỗ cho thanh hệ thống.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            root.setOnApplyWindowInsetsListener { view, insets ->
-                val bars = insets.getInsets(
-                    WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout(),
-                )
-                view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
-                WindowInsets.CONSUMED
-            }
-        }
-        setContentView(root)
+        screen = StreetViewScreen(this, roadView, mapView, this)
+        setContentView(screen)
+        screen.showStatus(LOADING)
+        screen.showDrive(0f, 0f)
+        roadView.onCreate(savedInstanceState?.getBundle(KEY_PANORAMA))
+        mapView.onCreate(savedInstanceState?.getBundle(KEY_MAP))
+        roadView.getStreetViewPanoramaAsync(::onPanoramaReady)
+        mapView.getMapAsync(::onMapReady)
     }
-
-    private fun button(label: String, action: () -> Unit) = Button(this).apply {
-        text = label
-        isAllCaps = false
-        setOnClickListener { action() }
-    }
-
-    private fun weighted(weight: Float) =
-        LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, weight)
-
-    private fun stretched(weight: Float) =
-        LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, weight)
-
-    private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
 
     private fun onPanoramaReady(view: StreetViewPanorama) {
         panorama = view
         view.isStreetNamesEnabled = true
-        view.setOnStreetViewPanoramaChangeListener { location ->
-            handler.removeCallbacks(advance)
-            if (location == null) {
-                setGoing(false)
-                status.text = "Chỗ này chưa có ảnh. Chạm vào con đường khác trên bản đồ."
-                return@setOnStreetViewPanoramaChangeListener
-            }
-            position = location.position
-            showOnMap()
-            status.text = "Bấm Đi để chạy, Trái hoặc Phải để đổi hướng."
-            if (going) handler.postDelayed(advance, STEP_MILLIS)
+        view.isZoomGesturesEnabled = false
+        view.setOnStreetViewPanoramaChangeListener(::onPanoramaChanged)
+        // Khung có thể đã có ảnh trước khi bộ lắng nghe được gắn.
+        val current: StreetViewPanoramaLocation? = view.location
+        if (current != null) onPanoramaChanged(current)
+    }
+
+    private fun onPanoramaChanged(location: StreetViewPanoramaLocation?) {
+        if (location == null) {
+            driver.loadFailed()
+            links = emptyList()
+            screen.showStatus("Chỗ này chưa có ảnh. Chạm vào con đường khác trên bản đồ.")
+            return
         }
-        view.setOnStreetViewPanoramaCameraChangeListener { camera ->
-            marker?.rotation = camera.bearing
+        val moved = FloatArray(1)
+        Location.distanceBetween(
+            position.latitude,
+            position.longitude,
+            location.position.latitude,
+            location.position.longitude,
+            moved,
+        )
+        position = location.position
+        links = location.links.map { RoadLink(it.panoId, it.bearing) }
+        if (relocating) {
+            relocating = false
+            visited.clear()
+            followMap = true
+            // Quay đầu xe theo hướng đường có sẵn.
+            links.firstOrNull()?.let { driver.face(it.bearing) }
         }
+        driver.arrived(moved[0])
+        applyCamera()
+        visited += position
+        if (visited.size > MAX_TRAIL) visited.removeAt(0)
+        trail?.points = visited
+        updateMap()
+        screen.showStatus(READY)
     }
 
     private fun onMapReady(googleMap: GoogleMap) {
         map = googleMap
-        googleMap.moveCamera(CameraUpdateFactory.newLatLngZoom(position, 16.5f))
-        googleMap.setOnMapClickListener { point ->
-            setGoing(false)
-            status.text = "Đang tải ảnh đường..."
-            panorama?.setPosition(point, SEARCH_RADIUS, StreetViewSource.OUTDOOR)
+        googleMap.uiSettings.isMapToolbarEnabled = false
+        googleMap.uiSettings.isTiltGesturesEnabled = false
+        marker = googleMap.addMarker(
+            MarkerOptions()
+                .position(position)
+                .flat(true)
+                .anchor(0.5f, 0.5f)
+                .zIndex(1f)
+                .icon(BitmapDescriptorFactory.fromResource(R.drawable.ic_heading)),
+        )
+        trail = googleMap.addPolyline(
+            PolylineOptions().addAll(visited).width(10f).color(Color.rgb(61, 123, 232)),
+        )
+        googleMap.setOnMapClickListener(::goTo)
+        googleMap.setOnCameraMoveStartedListener { reason ->
+            // Người dùng đang tự kéo bản đồ thì thôi bám theo xe.
+            if (reason == GoogleMap.OnCameraMoveStartedListener.REASON_GESTURE) followMap = false
         }
-        showOnMap()
+        updateMap()
     }
 
-    private fun showOnMap() {
-        val googleMap = map ?: return
-        val current = marker
-        if (current == null) {
-            marker = googleMap.addMarker(
-                MarkerOptions()
-                    .position(position)
-                    .flat(true)
-                    .anchor(0.5f, 0.5f)
-                    .icon(BitmapDescriptorFactory.fromResource(R.drawable.ic_heading)),
-            )
-        } else {
-            current.position = position
+    private fun goTo(place: LatLng) {
+        driver.stop()
+        relocating = true
+        screen.showStatus(LOADING)
+        panorama?.setPosition(place, SEARCH_RADIUS, StreetViewSource.OUTDOOR)
+    }
+
+    override fun doFrame(now: Long) {
+        Choreographer.getInstance().postFrameCallback(this)
+        val dt = if (lastFrame == 0L) 0f else min(0.1f, (now - lastFrame) / 1e9f)
+        lastFrame = now
+        screen.wheel.relax(dt)
+        driver.steer = screen.wheel.steer
+        val wasMoving = driver.moving
+        val wasBlocked = driver.blocked
+        val next = if (relocating) null else driver.update(dt, links)
+        if (next != null) {
+            loadingSince = now
+            panorama?.setPosition(next.panoId)
         }
-        googleMap.animateCamera(CameraUpdateFactory.newLatLng(position))
-    }
-
-    private fun setGoing(value: Boolean) {
-        going = value
-        goButton.text = if (value) "Dừng" else "Đi"
-        handler.removeCallbacks(advance)
-        if (value) goForward()
-    }
-
-    /** Sang ảnh kế tiếp gần hướng nhìn nhất. */
-    private fun goForward() {
-        val view = panorama ?: return setGoing(false)
-        val bearing = view.panoramaCamera.bearing
-        val next = view.location?.links
-            ?.minByOrNull { difference(it.bearing, bearing) }
-            ?.takeIf { difference(it.bearing, bearing) < MAX_TURN }
-        if (next == null) {
-            setGoing(false)
-            status.text = "Hết đường phía trước. Bấm Trái hoặc Phải để đổi hướng."
-            return
+        if (driver.loading && now - loadingSince > LOAD_TIMEOUT_NANOS) {
+            driver.loadFailed()
+            screen.showStatus("Mạng chậm, chưa tải được ảnh kế tiếp. Giữ Ga để thử lại.")
         }
-        look(next.bearing)
-        view.setPosition(next.panoId)
+        if (driver.blocked && !wasBlocked) {
+            screen.showStatus("Hết đường phía này. Đánh lái sang hướng khác hoặc bấm Quay đầu.")
+        }
+        // Đứng yên thì để người dùng tự vuốt ảnh để nhìn.
+        if (driver.moving || wasMoving || driver.steer != 0f || head.active) applyCamera()
+        val canPan = !driver.moving && !head.active
+        panorama?.let { if (it.isPanningGesturesEnabled != canPan) it.isPanningGesturesEnabled = canPan }
+        if (frames++ % 3 == 0) {
+            screen.showDrive(driver.kmh, driver.distance)
+            if (driver.moving || driver.steer != 0f) updateMap()
+        }
     }
 
-    private fun turn(degrees: Float) {
-        val view = panorama ?: return
-        look((view.panoramaCamera.bearing + degrees + 360) % 360)
-    }
-
-    private fun look(bearing: Float) {
+    private fun applyCamera() {
         panorama?.animateTo(
-            StreetViewPanoramaCamera.Builder().bearing(bearing).tilt(0f).zoom(0f).build(),
-            TURN_MILLIS,
+            StreetViewPanoramaCamera.Builder()
+                .bearing(StreetDriver.normalize(driver.heading + head.yaw))
+                .tilt(head.tilt)
+                .zoom(driver.zoom)
+                .build(),
+            0,
         )
     }
 
-    private fun difference(a: Float, b: Float): Float {
-        val d = abs(a - b) % 360
-        return if (d > 180) 360 - d else d
+    private fun updateMap() {
+        val googleMap = map ?: return
+        // Ước lượng vị trí giữa hai ảnh để xe trượt đều trên bản đồ.
+        val angle = Math.toRadians(driver.heading.toDouble())
+        val metres = min(driver.progress, StreetDriver.DEFAULT_STEP).toDouble()
+        val here = LatLng(
+            position.latitude + metres * cos(angle) / METRES_PER_DEGREE,
+            position.longitude + metres * sin(angle) /
+                (METRES_PER_DEGREE * cos(Math.toRadians(position.latitude))),
+        )
+        marker?.position = here
+        marker?.rotation = driver.heading
+        if (!followMap) return
+        googleMap.moveCamera(
+            CameraUpdateFactory.newCameraPosition(
+                CameraPosition.Builder()
+                    .target(here)
+                    .zoom(MAP_ZOOM)
+                    .bearing(driver.heading)
+                    .tilt(MAP_TILT)
+                    .build(),
+            ),
+        )
+    }
+
+    override fun onGas(pressed: Boolean) {
+        if (pressed && !driver.moving) {
+            followMap = true
+            // Đang đứng yên thì đi về phía người dùng đang nhìn.
+            val view = panorama
+            if (view != null && !head.active) driver.face(view.panoramaCamera.bearing)
+        }
+        driver.gas = pressed
+    }
+
+    override fun onBrake(pressed: Boolean) {
+        driver.brake = pressed
+    }
+
+    override fun onExit() = finish()
+
+    override fun onTurnAround() {
+        driver.stop()
+        driver.face(driver.heading + 180)
+        applyCamera()
+        updateMap()
+        screen.showStatus(READY)
+    }
+
+    override fun onToggleLook() {
+        if (head.active) {
+            head.stop()
+            applyCamera()
+        } else if (head.available) {
+            head.start()
+            screen.showStatus("Xoay điện thoại để nhìn sang hai bên.")
+        } else {
+            screen.showStatus("Máy này không có cảm biến xoay. Hãy vuốt ảnh để nhìn.")
+        }
+        screen.showLooking(head.active)
+    }
+
+    override fun onPickPlace() {
+        driver.stop()
+        val names = PLACES.map { it.first } + "Tìm địa chỉ khác..."
+        AlertDialog.Builder(this)
+            .setTitle("Bắt đầu lái từ đâu?")
+            .setItems(names.toTypedArray()) { _, index ->
+                PLACES.getOrNull(index)?.let { goTo(it.second) } ?: askAddress()
+            }
+            .setNegativeButton("Hủy", null)
+            .show()
+    }
+
+    private fun askAddress() {
+        val input = EditText(this).apply {
+            hint = "Ví dụ: 30/4, Ninh Kiều, Cần Thơ"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_WORDS
+            imeOptions = EditorInfo.IME_ACTION_SEARCH
+        }
+        val margin = (20 * resources.displayMetrics.density).toInt()
+        val frame = FrameLayout(this).apply {
+            setPadding(margin, 0, margin, 0)
+            addView(input)
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Tìm địa chỉ")
+            .setView(frame)
+            .setPositiveButton("Tìm") { _, _ -> search(input.text.toString().trim()) }
+            .setNegativeButton("Hủy", null)
+            .show()
+    }
+
+    @Suppress("DEPRECATION")
+    private fun search(query: String) {
+        if (query.isEmpty()) return
+        screen.showStatus("Đang tìm $query...")
+        thread {
+            val found = try {
+                Geocoder(applicationContext, Locale("vi", "VN"))
+                    .getFromLocationName("$query, Việt Nam", 1)
+                    ?.firstOrNull()
+            } catch (_: IOException) {
+                null
+            }
+            runOnUiThread {
+                if (isDestroyed) return@runOnUiThread
+                if (found == null) {
+                    screen.showStatus("Không tìm thấy $query. Thử ghi thêm quận hoặc tỉnh.")
+                } else {
+                    goTo(LatLng(found.latitude, found.longitude))
+                }
+            }
+        }
     }
 
     override fun onStart() {
         super.onStart()
-        streetView.onStart()
+        roadView.onStart()
         mapView.onStart()
     }
 
     override fun onResume() {
         super.onResume()
-        streetView.onResume()
+        roadView.onResume()
         mapView.onResume()
+        lastFrame = 0
+        Choreographer.getInstance().postFrameCallback(this)
     }
 
     override fun onPause() {
-        setGoing(false)
+        Choreographer.getInstance().removeFrameCallback(this)
+        driver.stop()
+        head.stop()
+        screen.showLooking(false)
         getPreferences(MODE_PRIVATE).edit()
             .putLong(KEY_LAT, position.latitude.toBits())
             .putLong(KEY_LNG, position.longitude.toBits())
             .apply()
         mapView.onPause()
-        streetView.onPause()
+        roadView.onPause()
         super.onPause()
     }
 
     override fun onStop() {
         mapView.onStop()
-        streetView.onStop()
+        roadView.onStop()
         super.onStop()
     }
 
     override fun onDestroy() {
-        handler.removeCallbacks(advance)
         mapView.onDestroy()
-        streetView.onDestroy()
+        roadView.onDestroy()
         super.onDestroy()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
-        outState.putBundle(KEY_PANORAMA, Bundle().also(streetView::onSaveInstanceState))
+        outState.putBundle(KEY_PANORAMA, Bundle().also(roadView::onSaveInstanceState))
         outState.putBundle(KEY_MAP, Bundle().also(mapView::onSaveInstanceState))
     }
 
     @Deprecated("Deprecated in Java")
     override fun onLowMemory() {
         super.onLowMemory()
-        streetView.onLowMemory()
+        roadView.onLowMemory()
         mapView.onLowMemory()
     }
 
     private companion object {
-        /** Trước chợ Bến Thành, TP.HCM. */
-        val DEFAULT_POSITION = LatLng(10.7721, 106.6983)
+        val PLACES = listOf(
+            "Chợ Bến Thành, TP.HCM" to LatLng(10.7721, 106.6983),
+            "Hồ Gươm, Hà Nội" to LatLng(21.0313, 105.8516),
+            "Cầu Rồng, Đà Nẵng" to LatLng(16.0611, 108.2235),
+            "Bến Ninh Kiều, Cần Thơ" to LatLng(10.0325, 105.7885),
+        )
+        const val LOADING = "Đang tải ảnh đường..."
+        const val READY = "Giữ Ga để chạy, xoay vô lăng để rẽ ở ngã tư."
         const val SEARCH_RADIUS = 60
-        const val STEP_MILLIS = 1400L
-        const val TURN_MILLIS = 400L
-        const val TURN_STEP = 45f
-        const val MAX_TURN = 60f
+        const val LOAD_TIMEOUT_NANOS = 8_000_000_000L
+        const val MAX_TRAIL = 500
+        const val MAP_ZOOM = 17.5f
+        const val MAP_TILT = 45f
+        const val METRES_PER_DEGREE = 111_320.0
         const val KEY_LAT = "street_view_lat"
         const val KEY_LNG = "street_view_lng"
         const val KEY_PANORAMA = "panorama"
