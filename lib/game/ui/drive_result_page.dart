@@ -3,8 +3,10 @@ import 'package:material_ui/material_ui.dart';
 import '../../services/services.dart';
 import '../../ui/theme.dart';
 import '../course_session.dart';
+import '../haul_session.dart';
 import '../session.dart';
 import 'drive_page.dart' show formatDuration;
+import 'haul_page.dart' show formatMoney;
 
 /// Kết quả một lượt lái. Trả về true nếu người chơi muốn làm lại.
 class DriveResultPage extends StatelessWidget {
@@ -29,7 +31,13 @@ class DriveResultPage extends StatelessWidget {
       for (final e in session.events)
         if (e.points > 0) e,
     ];
-    final title = _isPractice
+    final haul = switch (session) {
+      final HaulSession s => s,
+      _ => null,
+    };
+    final title = haul != null
+        ? (session.passed ? 'Đã giao hàng' : 'Chuyến hàng hỏng')
+        : _isPractice
         ? (session.passed ? 'Làm tốt' : 'Cần luyện thêm')
         : (session.passed ? 'Đạt' : 'Chưa đạt');
     return PopScope(
@@ -52,23 +60,45 @@ class DriveResultPage extends StatelessWidget {
             const SizedBox(height: 4),
             Text('${session.endReason}.', style: theme.textTheme.titleMedium),
             const SizedBox(height: 4),
-            Text(
-              '${session.score}/100 điểm, ${formatDuration(session.time)} phút.'
-              '${_isPractice ? '' : ' Đạt từ 80 điểm.'}',
-            ),
+            if (haul != null) ...[
+              Text(
+                'Tiền công ${formatMoney(haul.earned)}',
+                style: theme.textTheme.headlineSmall,
+              ),
+              Text(
+                'Giá chuyến ${formatMoney(haul.job.pay)}, hàng còn nguyên '
+                '${session.score}%, chạy ${formatDuration(session.time)} phút '
+                '(hạn ${formatDuration(haul.job.deadline)}).'
+                '${haul.passed && haul.late ? ' Trễ hẹn bị trừ 20%.' : ''}',
+              ),
+            ] else
+              Text(
+                '${session.score}/100 điểm, '
+                '${formatDuration(session.time)} phút.'
+                '${_isPractice ? '' : ' Đạt từ 80 điểm.'}',
+              ),
             const SizedBox(height: 20),
             Wrap(
               spacing: 8,
               runSpacing: 8,
               children: [
-                FilledButton(
-                  onPressed: () => _leave(context, true),
-                  child: const Text('Lái lại'),
-                ),
-                OutlinedButton(
-                  onPressed: () => _leave(context, false),
-                  child: const Text('Về danh sách bài'),
-                ),
+                if (haul != null && haul.passed)
+                  FilledButton(
+                    onPressed: () => _leave(context, false),
+                    child: const Text('Nhận chuyến mới'),
+                  )
+                else ...[
+                  FilledButton(
+                    onPressed: () => _leave(context, true),
+                    child: const Text('Lái lại'),
+                  ),
+                  OutlinedButton(
+                    onPressed: () => _leave(context, false),
+                    child: Text(
+                      haul == null ? 'Về danh sách bài' : 'Chọn chuyến khác',
+                    ),
+                  ),
+                ],
               ],
             ),
             const SizedBox(height: 24),

@@ -48,18 +48,25 @@ class Camera {
 /// Không có bộ đệm chiều sâu: mặt đất vẽ trước theo thứ tự gọi, vật thể xếp
 /// từ xa đến gần. Đủ cho cảnh khối đơn giản và không cần thêm thư viện.
 class Scene {
-  Scene(this.canvas, this.size, this.camera)
-    : _cy = cos(camera.yaw),
-      _sy = sin(camera.yaw),
-      _cp = cos(camera.pitch),
-      _sp = sin(camera.pitch),
-      focal = size.longestSide * 0.62 * camera.zoom;
+  Scene(
+    this.canvas,
+    this.size,
+    this.camera, {
+    this.fogStart = 55,
+    this.fogEnd = 175,
+  }) : _cy = cos(camera.yaw),
+       _sy = sin(camera.yaw),
+       _cp = cos(camera.pitch),
+       _sp = sin(camera.pitch),
+       focal = size.longestSide * 0.62 * camera.zoom;
 
   static const _near = 0.25;
-  static const _fogStart = 55.0;
-  static const _fogEnd = 175.0;
   static const fog = 0xFFC9DCE8;
-  static const viewDistance = 170.0;
+
+  /// Vật nhạt dần vào chân trời giữa hai khoảng cách này.
+  final double fogStart;
+  final double fogEnd;
+  double get viewDistance => fogEnd - 5;
 
   final Canvas canvas;
   final Size size;
@@ -89,9 +96,10 @@ class Scene {
       sqrt(pow(p.dx - camera.x, 2) + pow(p.dy - camera.y, 2));
 
   /// Vật tròn bán kính [radius] có thể nằm trong khung hình hay không.
-  bool visible(Offset p, double radius, [double maxDistance = viewDistance]) {
+  bool visible(Offset p, double radius, [double? maxDistance]) {
+    final reach = maxDistance ?? viewDistance;
     final dx = p.dx - camera.x, dy = p.dy - camera.y;
-    if (dx * dx + dy * dy > maxDistance * maxDistance) return false;
+    if (dx * dx + dy * dy > reach * reach) return false;
     if (_sp > 0.8) return true;
     final f = dx * _cy + dy * _sy;
     if (f < -radius - 2) return false;
@@ -99,8 +107,10 @@ class Scene {
     return side < (f + 6) * size.width / 2 / focal * 1.25 + radius + 3;
   }
 
+  double get horizon => size.height / 2 - focal * tan(camera.pitch);
+
   void sky(int ground) {
-    final horizon = size.height / 2 - focal * tan(camera.pitch);
+    final horizon = this.horizon;
     final rect = Offset.zero & size;
     canvas.drawRect(rect, Paint()..color = Color(ground));
     if (horizon <= 0 || _sp > 0.8) return;
@@ -179,9 +189,9 @@ class Scene {
     _colors[_count++] = _fogged(color, _out[i * 3 + 2]);
   }
 
-  static int _fogged(int color, double depth) {
-    if (depth <= _fogStart) return color;
-    final t = min(1.0, (depth - _fogStart) / (_fogEnd - _fogStart));
+  int _fogged(int color, double depth) {
+    if (depth <= fogStart) return color;
+    final t = min(1.0, (depth - fogStart) / (fogEnd - fogStart));
     int mix(int shift) {
       final a = (color >> shift) & 0xFF, b = (fog >> shift) & 0xFF;
       return (a + (b - a) * t).round() << shift;

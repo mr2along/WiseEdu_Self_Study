@@ -8,11 +8,14 @@ import 'package:gplx_tuhoc/game/course.dart';
 import 'package:gplx_tuhoc/game/course_session.dart';
 import 'package:gplx_tuhoc/game/game_store.dart';
 import 'package:gplx_tuhoc/game/geometry.dart';
+import 'package:gplx_tuhoc/game/haul_session.dart';
+import 'package:gplx_tuhoc/game/highway.dart';
 import 'package:gplx_tuhoc/game/scene.dart';
 import 'package:gplx_tuhoc/game/session.dart';
 import 'package:gplx_tuhoc/game/ui/controls.dart';
 import 'package:gplx_tuhoc/game/ui/drive_page.dart';
 import 'package:gplx_tuhoc/game/ui/drive_result_page.dart';
+import 'package:gplx_tuhoc/game/ui/haul_page.dart';
 import 'package:gplx_tuhoc/services/ads_service.dart';
 import 'package:gplx_tuhoc/services/pro_service.dart';
 import 'package:gplx_tuhoc/services/services.dart';
@@ -172,6 +175,57 @@ void main() {
     await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowUp);
     expect(session.car.gear, 1);
     expect(session.car.speed, greaterThan(0.5));
+  });
+
+  testWidgets('xe tải: giữ ga, giao hàng rồi nhận tiền công', (tester) async {
+    final job = Job.offers(0, 0).first;
+    final session = await _open(tester, () => HaulSession(job, cars: 0));
+    expect(find.text('Hàng 100%'), findsOneWidget);
+    await tester.tap(find.text('D'));
+    session.truck.speed = 10;
+    await tester.pump(const Duration(milliseconds: 20));
+    await tester.tap(find.byTooltip('Giữ tốc độ'));
+    await tester.pump();
+    expect(session.truck.cruise, closeTo(10, 0.2));
+
+    session.truck.place(
+      Highway.at(job.goal.at + 9, Depot.bay),
+      Highway.heading(job.goal.at + 4),
+    );
+    session.s = job.goal.at;
+    await _run(tester, 3);
+    expect(find.text('Đã giao hàng'), findsOneWidget);
+    expect(find.text('Tiền công ${formatMoney(job.pay)}'), findsOneWidget);
+    final store = await GameStore.open();
+    expect(store.haulMoney, job.pay);
+    expect(store.haulTrips, 1);
+    expect(store.haulCity, job.to);
+  });
+
+  testWidgets('bảng chuyến và cabin không tràn trên máy nhỏ, chữ to', (
+    tester,
+  ) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    for (final size in const [Size(320, 568), Size(740, 360)]) {
+      await _open(
+        tester,
+        () => HaulSession(Job.offers(0, 0).first),
+        size: size,
+      );
+      await _run(tester, 0.3);
+      for (var i = 0; i < 2; i++) {
+        await tester.tap(find.byTooltip('Đổi góc nhìn'));
+        await _run(tester, 0.2);
+      }
+      expect(tester.takeException(), isNull, reason: '$size');
+      await tester.pumpWidget(
+        MaterialApp(home: HaulPage(store: await GameStore.open())),
+      );
+      await tester.pump();
+      expect(find.text('Chuyến đang chờ'), findsOneWidget);
+      expect(tester.takeException(), isNull, reason: '$size');
+    }
   });
 
   test('dựng một khung hình không quá chậm', () {

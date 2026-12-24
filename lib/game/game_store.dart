@@ -13,6 +13,9 @@ class GameStore {
   static const _kBest = 'game_course_best';
   static const _kCity = 'game_city_best';
   static const _kLessons = 'game_lessons_done';
+  static const _kHaulMoney = 'game_haul_money';
+  static const _kHaulTrips = 'game_haul_trips';
+  static const _kHaulCity = 'game_haul_city';
   static const _kSound = 'game_sound';
 
   final SharedPreferences _prefs;
@@ -40,6 +43,20 @@ class GameStore {
 
   void recordCity(int score) {
     if (score > (cityBest ?? 0)) _prefs.setInt(_kCity, score);
+  }
+
+  /// Tiền công trong game, nghìn đồng.
+  int get haulMoney => _prefs.getInt(_kHaulMoney) ?? 0;
+  int get haulTrips => _prefs.getInt(_kHaulTrips) ?? 0;
+
+  /// Kho nơi xe tải đang đỗ.
+  int get haulCity => _prefs.getInt(_kHaulCity) ?? 0;
+
+  void recordHaul({required int city, required int earned}) {
+    _prefs
+      ..setInt(_kHaulMoney, haulMoney + earned)
+      ..setInt(_kHaulTrips, haulTrips + 1)
+      ..setInt(_kHaulCity, city);
   }
 
   void recordLesson(int number) => _prefs.setStringList(_kLessons, [

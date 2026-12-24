@@ -10,6 +10,7 @@ App Android ôn thi lý thuyết giấy phép lái xe Việt Nam, viết bằng 
 - Thi thử tính giờ theo đúng số câu, thời gian và điểm đạt của từng hạng A1, A, B1, B, C1, C, D.
 - Ôn riêng câu điểm liệt, câu hay sai và câu đã lưu.
 - Lái xe mô phỏng 3D: thi sa hình hạng B có chấm điểm, luyện từng bài, lái tự do trong phố.
+- Xe tải đường dài: lái đầu kéo kèm rơ moóc từ trong cabin, nhận chuyến hàng, đỗ vào kho, lấy tiền công trong game.
 - Xem đường thật bằng Google Street View (cần khóa Google Maps, xem mục Lái xe mô phỏng).
 - Tra cứu biển báo, con số và quy tắc cần nhớ.
 - Lưu tiến độ và lịch sử thi trên máy.
@@ -50,6 +51,7 @@ Mã nằm trong `lib/game/`. Cảnh 3D tự vẽ trên Canvas, chạy không c�
 
 - `course.dart`, `course_session.dart`: sân 11 bài và phần chấm điểm. Mức trừ theo Thông tư 12/2025/TT-BCA, kích thước hình theo QCVN 15:2026/BCA. Xe số tự động được miễn bài thay đổi số. Từ 1/3/2027 áp dụng Thông tư 108/2026/TT-BCA; cần đối chiếu lại với toàn văn phụ lục trước ngày đó.
 - `city_session.dart`: lái tự do, có đèn tín hiệu, xe cộ, người đi bộ. Mức trừ điểm ở chế độ này do app tự đặt.
+- `haul_session.dart`, `highway.dart`, `truck.dart`: xe tải đường dài. Quốc lộ, khoảng cách và tiền công do app tự đặt; tên kho chỉ để dễ nhớ. `cabin_view.dart` vẽ khoang lái và gương.
 - `test/game_driver.dart`: người lái máy, chạy trọn 11 bài để kiểm tra sân đi được và chấm đúng.
 
 Mục **Xem đường thật** mở `StreetViewActivity` của Android. Để bật:

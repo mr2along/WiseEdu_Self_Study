@@ -7,13 +7,16 @@ import 'package:material_ui/material_ui.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../../services/speech_service.dart';
+import '../cabin_view.dart';
 import '../car.dart';
 import '../course_session.dart';
 import '../game_store.dart';
 import '../geometry.dart';
 import '../course.dart';
+import '../haul_session.dart';
 import '../scene.dart';
 import '../session.dart';
+import '../truck.dart';
 import 'controls.dart';
 import 'drive_result_page.dart';
 
@@ -46,7 +49,7 @@ class _DrivePageState extends State<DrivePage>
   late bool _sound = widget.store.sound;
   bool _paused = false;
   bool _leaving = false;
-  _View _view = _View.chase;
+  late _View _view;
   Duration _last = Duration.zero;
   double _pending = 0;
   double _hudClock = 0;
@@ -60,6 +63,8 @@ class _DrivePageState extends State<DrivePage>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _begin();
+    // Xe tải mặc định ngồi trong cabin.
+    _view = _session is HaulSession ? _View.driver : _View.chase;
     _ticker.start();
     unawaited(WakelockPlus.enable().catchError((_) {}));
     unawaited(_prepareSpeech());
@@ -138,6 +143,10 @@ class _DrivePageState extends State<DrivePage>
         if (session.passed) store.recordLesson(number);
       } else if (session.passed) {
         store.recordCourse(session.score);
+      }
+    } else if (session is HaulSession) {
+      if (session.passed) {
+        store.recordHaul(city: session.job.to, earned: session.earned);
       }
     } else if (session.passed) {
       store.recordCity(session.score);
@@ -233,8 +242,47 @@ class _DrivePageState extends State<DrivePage>
     return KeyEventResult.handled;
   }
 
-  Camera _camera() {
+  Camera _truckCamera(Truck truck, Size size) {
+    switch (_view) {
+      case _View.chase:
+        final at = truck.center - unit(_cameraYaw) * 21;
+        return Camera(x: at.dx, y: at.dy, z: 8.5, yaw: _cameraYaw, pitch: 0.27);
+      case _View.top:
+        final at = truck.local(-3, 0);
+        return Camera(
+          x: at.dx,
+          y: at.dy,
+          z: 34,
+          yaw: truck.heading,
+          pitch: 1.5,
+          zoom: 1.3,
+        );
+      case _View.driver:
+        return CabinView.eye(truck, size);
+    }
+  }
+
+  void _toggleCruise(Truck truck) {
+    if (truck.cruise != null) {
+      truck.cruise = null;
+    } else if (truck.gear == 1 && truck.kmh >= 20) {
+      truck.cruise = truck.speed;
+    } else {
+      ScaffoldMessenger.of(context)
+        ..clearSnackBars()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text('Chạy từ 20 km/h trở lên mới giữ ga được.'),
+            duration: Duration(seconds: 2),
+          ),
+        );
+    }
+    _hud.value++;
+  }
+
+  Camera _camera(Size size) {
     final car = _car;
+    if (car is Truck) return _truckCamera(car, size);
     final ground = _session is CourseSession ? Course.height(car.center) : 0.0;
     switch (_view) {
       case _View.chase:
@@ -370,11 +418,16 @@ class _DrivePageState extends State<DrivePage>
       children: [
         Align(
           alignment: Alignment.topLeft,
-          child: SizedBox(
-            width: bannerWidth,
-            child: ListenableBuilder(
-              listenable: _hud,
-              builder: (_, _) => _Hud(session: _session),
+          // Thu nhỏ khi máy thấp hoặc chữ to, để không tràn khung nhìn.
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.topLeft,
+            child: SizedBox(
+              width: bannerWidth,
+              child: ListenableBuilder(
+                listenable: _hud,
+                builder: (_, _) => _Hud(session: _session),
+              ),
             ),
           ),
         ),
@@ -487,7 +540,22 @@ class _DrivePageState extends State<DrivePage>
                       icon: const Icon(Icons.airline_seat_recline_normal),
                       label: const Text('Thắt dây'),
                     ),
-                  _Dashboard(car: _car),
+                  if (_car case final Truck truck)
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      spacing: 6,
+                      children: [
+                        PanelButton(
+                          icon: Icons.speed,
+                          tooltip: 'Giữ tốc độ',
+                          active: truck.cruise != null,
+                          onPressed: () => _toggleCruise(truck),
+                        ),
+                        _Dashboard(car: _car),
+                      ],
+                    )
+                  else
+                    _Dashboard(car: _car),
                   _gears(),
                   Row(
                     mainAxisSize: MainAxisSize.min,
@@ -577,7 +645,15 @@ class _WorldPainter extends CustomPainter {
     canvas
       ..save()
       ..clipRect(Offset.zero & size);
-    state._session.paintScene(Scene(canvas, size, state._camera()));
+    final session = state._session, camera = state._camera(size);
+    if (session is HaulSession) {
+      session.paintScene(
+        Scene(canvas, size, camera, fogStart: 90, fogEnd: 330),
+      );
+      if (state._view == _View.driver) CabinView.paint(canvas, size, session);
+    } else {
+      session.paintScene(Scene(canvas, size, camera));
+    }
     canvas.restore();
   }
 
@@ -723,8 +799,12 @@ class _Hud extends StatelessWidget {
           spacing: 6,
           runSpacing: 6,
           children: [
-            _Chip('${session.score} điểm'),
-            _Chip(formatDuration(session.time)),
+            _Chip(
+              session is HaulSession
+                  ? 'Hàng ${session.score}%'
+                  : '${session.score} điểm',
+            ),
+            if (session is! HaulSession) _Chip(formatDuration(session.time)),
             if (status.lamp case final lamp?) _Lamp(lamp),
             if (status.chip case final chip?) _Chip(chip),
           ],

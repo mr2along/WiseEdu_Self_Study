@@ -10,6 +10,7 @@ import '../game_store.dart';
 import '../session.dart';
 import '../street_view.dart';
 import 'drive_page.dart';
+import 'haul_page.dart';
 
 /// Chọn chế độ lái và bài cần luyện.
 class DriveMenuPage extends StatefulWidget {
@@ -141,6 +142,39 @@ class _DriveMenuPageState extends State<DriveMenuPage> {
                   () => CitySession(transmission: transmission),
                 ),
                 child: const Text('Lái tự do'),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: scheme.surfaceContainerHigh,
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Xe tải đường dài', style: theme.textTheme.titleLarge),
+              const SizedBox(height: 4),
+              Text(
+                'Ngồi cabin lái đầu kéo, nhận hàng, chạy quốc lộ và đỗ vào kho '
+                'để lấy tiền công.'
+                '${store.haulTrips == 0 ? '' : ' Đã giao ${store.haulTrips} chuyến.'}',
+              ),
+              const SizedBox(height: 12),
+              FilledButton.tonal(
+                onPressed: () async {
+                  await Navigator.push(
+                    context,
+                    MaterialPageRoute<void>(
+                      builder: (_) => HaulPage(store: store),
+                    ),
+                  );
+                  if (mounted) setState(() {});
+                },
+                child: const Text('Nhận chuyến'),
               ),
             ],
           ),
