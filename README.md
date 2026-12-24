@@ -42,7 +42,7 @@ Hình biển báo được vẽ lại bằng `tools/build_signs.py`.
 
 ## Chạy và build
 
-Cần Flutter 3.50.4 trở lên.
+Cần Flutter 3.50.4 trở lên và JDK 21. Với JDK 17, bước lint của bản release bị lỗi.
 
 ```sh
 flutter pub get
