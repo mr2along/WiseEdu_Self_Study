@@ -27,7 +27,6 @@ Future<AppState> _pump(WidgetTester tester) async {
   final prefs = await SharedPreferences.getInstance();
   final bank = QuestionBank(
     version: 'test',
-    isSample: false,
     questions: [_question(1, critical: true), _question(2), _question(3)],
   );
   final state = AppState(bank, prefs);

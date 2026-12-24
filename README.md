@@ -4,7 +4,7 @@ App Android ôn thi lý thuyết giấy phép lái xe Việt Nam, viết bằng 
 
 ## Chức năng
 
-- Ôn câu hỏi theo sáu chương, chấm ngay và có giải thích.
+- Ôn câu hỏi theo sáu chương, chấm ngay sau khi chọn.
 - Thi thử tính giờ theo đúng số câu, thời gian và điểm đạt của từng hạng A1, A, B1, B, C1, C, D.
 - Ôn riêng câu điểm liệt, câu hay sai và câu đã lưu.
 - Tra cứu biển báo, con số và quy tắc cần nhớ.
@@ -29,7 +29,14 @@ Cách chia chương trước 1/3/2027 lấy từ Công văn 2262/CSGT-P5. Cách 
 
 ## Dữ liệu câu hỏi
 
-`assets/questions/bank.json` đang chứa **24 câu mẫu tự soạn**, có `"sample": true`. Không phát hành app khi còn dữ liệu mẫu. Khi thay bằng bộ chính thức, bỏ cờ `sample`; test sẽ kiểm tra đủ 600 câu, 250 câu xe máy, 300 câu B1 và số câu điểm liệt.
+`assets/questions/bank.json` chứa đủ 600 câu, lấy từ [PDF của Cục Cảnh sát giao thông](https://cdn.thuvienphapluat.vn/uploads/Hoidapphapluat/2026/NVT/thang06/ngay15/600-cau-hoi-sat-hach.pdf). Đáp án là phương án được gạch chân trong PDF. Nhập lại bằng:
+
+```sh
+pip install pymupdf pillow
+python3 tools/import_bank.py 600-cau-hoi-sat-hach.pdf
+```
+
+Nhóm 250 câu xe máy, 300 câu B1 và các câu điểm liệt lấy từ phụ lục Công văn 2262/CSGT-P5. Bộ câu hỏi cho đề từ 1/3/2027 chưa có ở đây; khi Cục công bố, cần nhập bộ mới trước ngày áp dụng.
 
 Hình biển báo được vẽ lại bằng `tools/build_signs.py`.
 

@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gplx_tuhoc/data/models.dart';
 import 'package:gplx_tuhoc/data/question_bank.dart';
@@ -87,14 +88,15 @@ void main() {
 
   test('ngân hàng câu hỏi trong app hợp lệ', () async {
     final bank = await QuestionBank.load();
+    for (final q in bank.questions) {
+      if (q.image case final image?) await rootBundle.load(image);
+    }
     expect(
       bank.questions.map((q) => q.id).toSet().length,
       bank.questions.length,
     );
     for (final license in LicenseClass.values) {
       final pool = bank.forLicense(license);
-      expect(pool.any((q) => q.isCritical(license)), isTrue);
-      if (bank.isSample) continue;
       final size = switch (license.bank) {
         BankGroup.motorcycle => (250, 20),
         BankGroup.b1 => (300, 30),

@@ -5,15 +5,11 @@ import 'package:flutter/services.dart';
 import 'models.dart';
 
 class QuestionBank {
-  QuestionBank({
-    required this.version,
-    required this.isSample,
-    required this.questions,
-  }) : _byId = {for (final q in questions) q.id: q};
+  QuestionBank({required this.version, required this.questions})
+    : _byId = {for (final q in questions) q.id: q};
 
   factory QuestionBank.fromJson(Map<String, dynamic> json) => QuestionBank(
     version: json['version'] as String,
-    isSample: json['sample'] as bool? ?? false,
     questions: [
       for (final q in json['questions'] as List)
         Question.fromJson(q as Map<String, dynamic>),
@@ -27,8 +23,6 @@ class QuestionBank {
 
   final String version;
 
-  /// Đúng khi đây là câu hỏi mẫu, chưa phải bộ câu hỏi chính thức.
-  final bool isSample;
   final List<Question> questions;
   final Map<int, Question> _byId;
 

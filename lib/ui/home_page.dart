@@ -90,16 +90,6 @@ class HomePage extends StatelessWidget {
               onStart: () => _startExam(context, state),
             ),
           ),
-          if (state.bank.isSample)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-              child: Text(
-                'Bản thử nghiệm: đang dùng ${state.bank.questions.length} câu '
-                'mẫu, chưa phải bộ câu hỏi chính thức. Đề thi thử vì vậy '
-                'ngắn hơn đề thật.',
-                style: TextStyle(color: theme.colorScheme.error),
-              ),
-            ),
           const _Heading('Ôn theo chương'),
           for (final chapter in Chapter.values)
             _ChapterTile(
@@ -233,7 +223,8 @@ class _ExamPanel extends StatelessWidget {
             ),
             if (!rules.officialDistribution)
               const Text(
-                'Tỉ lệ câu mỗi chương là ước lượng, chờ hướng dẫn chính thức.',
+                'Tạm dùng bộ 600 câu hiện hành. Tỉ lệ câu mỗi chương là ước '
+                'lượng, chờ hướng dẫn chính thức.',
               ),
             const SizedBox(height: 16),
             Wrap(
