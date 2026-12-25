@@ -52,7 +52,10 @@ enum RealViewFailure { slow, broken }
 
 class _RealViewState extends State<RealView> {
   /// Quá lâu mà chưa có hình đầu tiên thì coi như máy không dựng được.
-  static const _patience = Duration(seconds: 45);
+  /// Máy ảo không có GPU cần lâu hơn nên đặt được khi build.
+  static const _patience = Duration(
+    seconds: int.fromEnvironment('REAL_PATIENCE', defaultValue: 45),
+  );
 
   late final WebViewController _web;
   late final Timer _deadline;

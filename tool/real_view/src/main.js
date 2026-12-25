@@ -36,6 +36,8 @@ const UP = new THREE.Vector3(0, 0, 1);
 class View {
   constructor() {
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    // Không dừng chờ kiểm tra từng shader, để trình điều khiển biên dịch song song.
+    this.renderer.debug.checkShaderErrors = false;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.02;
     this.renderer.shadowMap.enabled = true;

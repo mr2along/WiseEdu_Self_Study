@@ -63,7 +63,7 @@ for label in "$@"; do
   step=$((step + 1))
   if [ "$label" = '<' ]; then
     "$adb" shell input keyevent BACK
-    sleep 3
+    sleep 10
     continue
   fi
   "$adb" shell uiautomator dump /sdcard/ui.xml >/dev/null
