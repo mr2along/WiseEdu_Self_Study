@@ -71,3 +71,4 @@ ORG_GRADLE_PROJECT_ADMOB_APP_ID=<mã ứng dụng> flutter build appbundle --rel
 ```
 
 5. Viết chính sách quyền riêng tư và khai báo Data safety cho AdMob.
+6. Trên Play Console, khai báo dịch vụ chạy nền loại phát phương tiện (media playback) cho chế độ nghe khi tắt màn hình.
