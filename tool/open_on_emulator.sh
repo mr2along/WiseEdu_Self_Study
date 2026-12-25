@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Cài APK lên máy ảo rồi mở app. Báo lỗi nếu app tự thoát.
 # Dùng: tool/open_on_emulator.sh <file.apk> <thư mục lưu ảnh và nhật ký> [nhãn nút...]
-# Có nhãn nút thì mở app rồi bấm lần lượt từng nút, chụp ảnh sau mỗi lần bấm. Nhãn '<' là nút quay lại.
+# Có nhãn nút thì mở app rồi bấm lần lượt từng nút, chụp ảnh sau mỗi lần bấm. Nhãn '<' là nút quay lại,
+# nhãn bắt đầu bằng '!' là lệnh chạy trên máy ảo, ví dụ '!input keyevent 26' để tắt màn hình.
 set -euo pipefail
 
 apk=$1
@@ -66,6 +67,12 @@ for label in "$@"; do
   if [ "$label" = '<' ]; then
     "$adb" shell input keyevent BACK
     sleep 10
+    continue
+  fi
+  if [ "${label:0:1}" = '!' ]; then
+    "$adb" shell "${label:1}" || true
+    "$adb" exec-out screencap -p >"$out/nut-$step.png"
+    if crashed "nut-$step"; then exit 1; fi
     continue
   fi
   "$adb" shell uiautomator dump /sdcard/ui.xml >/dev/null

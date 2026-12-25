@@ -5,114 +5,93 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../data/app_state.dart';
 import '../data/models.dart';
+import '../services/listen_background.dart';
+import '../services/listen_player.dart';
 import '../services/speech_service.dart';
 import 'question_view.dart';
 
-/// Nghe câu hỏi và đáp án lần lượt. Nghe không tính là đã trả lời, nên không
-/// làm thay đổi tiến độ.
+/// Nghe câu hỏi, lời tả hình và đáp án lần lượt, cả khi màn hình tắt. Nghe
+/// không tính là đã trả lời, nên không làm thay đổi tiến độ.
 class ListenPage extends StatefulWidget {
-  const ListenPage({super.key, required this.questions, this.speech});
+  const ListenPage({
+    super.key,
+    required this.questions,
+    this.speech,
+    this.background = true,
+  });
 
   final List<Question> questions;
   final SpeechService? speech;
+
+  /// Cho đọc tiếp khi màn hình tắt.
+  final bool background;
 
   @override
   State<ListenPage> createState() => _ListenPageState();
 }
 
-class _ListenPageState extends State<ListenPage> with WidgetsBindingObserver {
-  static const _thinkTime = Duration(seconds: 3);
-
-  late final SpeechService _speech = widget.speech ?? SpeechService();
-  int _index = 0;
-  bool _reveal = false;
-  bool _playing = false;
+class _ListenPageState extends State<ListenPage> {
+  late final ListenPlayer _player;
+  ListenBackground? _background;
+  bool _started = false;
   bool _missingVoice = false;
 
-  /// Tăng mỗi khi dừng hoặc đổi câu, để lượt đọc cũ tự kết thúc.
-  int _run = 0;
-
   @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addObserver(this);
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
+    final state = AppScope.of(context);
+    final last = state.lastListened;
+    final start = widget.questions.indexWhere((q) => q.id == last);
+    _player = ListenPlayer(
+      questions: widget.questions,
+      speech: widget.speech ?? SpeechService(),
+      start: start < 0 ? 0 : start,
+      onQuestion: (q) => state.lastListened = q.id,
+    )..addListener(_syncScreen);
     unawaited(_start());
   }
 
   Future<void> _start() async {
-    final ready = await _speech.prepare();
+    final ready = await _player.speech.prepare();
     if (!mounted) return;
     if (!ready) return setState(() => _missingVoice = true);
-    _play();
+    if (widget.background) {
+      final background = await ListenBackground.instance();
+      if (!mounted) return;
+      _background = background?..attach(_player);
+    }
+    _player.play();
   }
 
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.paused && _playing) _pause();
+  bool _screenOn = false;
+
+  /// Giữ màn hình sáng khi đang đọc; người dùng vẫn tắt được bằng nút nguồn.
+  void _syncScreen() {
+    if (_player.playing == _screenOn) return;
+    _screenOn = _player.playing;
+    unawaited(WakelockPlus.toggle(enable: _screenOn));
   }
 
   @override
   void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    _run++;
-    unawaited(_speech.stop());
-    unawaited(WakelockPlus.disable());
+    _background?.detach(_player);
+    _player.dispose();
+    if (_screenOn) unawaited(WakelockPlus.disable());
     super.dispose();
   }
 
-  void _play() {
-    unawaited(WakelockPlus.enable());
-    setState(() => _playing = true);
-    unawaited(_loop(++_run));
-  }
-
-  void _pause() {
-    _run++;
-    unawaited(_speech.stop());
-    unawaited(WakelockPlus.disable());
-    setState(() => _playing = false);
-  }
-
-  void _go(int index) {
-    if (index < 0 || index >= widget.questions.length) return;
-    final playing = _playing;
-    _run++;
-    unawaited(_speech.stop());
-    setState(() {
-      _index = index;
-      _reveal = false;
-    });
-    if (playing) _play();
-  }
-
-  Future<void> _loop(int run) async {
-    bool active() => mounted && run == _run;
-    while (active()) {
-      final q = widget.questions[_index];
-      setState(() => _reveal = false);
-      await _speech.speak(q.text);
-      for (var i = 0; i < q.options.length && active(); i++) {
-        await _speech.speak('${i + 1}. ${q.options[i]}');
-      }
-      if (!active()) return;
-      await Future<void>.delayed(_thinkTime);
-      if (!active()) return;
-      setState(() => _reveal = true);
-      await _speech.speak(
-        'Đáp án đúng: ${q.answer + 1}. ${q.options[q.answer]}',
-      );
-      if (!active()) return;
-      await Future<void>.delayed(const Duration(seconds: 1));
-      if (!active()) return;
-      if (_index == widget.questions.length - 1) return _pause();
-      setState(() => _index++);
-    }
-  }
-
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: _player,
+    builder: (context, _) => _buildPage(context),
+  );
+
+  Widget _buildPage(BuildContext context) {
     final state = AppScope.of(context);
-    final question = widget.questions[_index];
+    final question = _player.question;
+    final playing = _player.playing;
     return Scaffold(
       appBar: AppBar(title: const Text('Nghe câu hỏi')),
       body: _missingVoice
@@ -127,10 +106,11 @@ class _ListenPageState extends State<ListenPage> with WidgetsBindingObserver {
           : QuestionView(
               key: ValueKey(question.id),
               question: question,
-              title: 'Câu ${_index + 1}/${widget.questions.length}',
+              title: 'Câu ${_player.index + 1}/${widget.questions.length}',
               critical: question.isCritical(state.license),
               selected: null,
-              reveal: _reveal,
+              reveal: _player.reveal,
+              showImageDescription: true,
               onSelect: null,
             ),
       bottomNavigationBar: _missingVoice
@@ -145,18 +125,18 @@ class _ListenPageState extends State<ListenPage> with WidgetsBindingObserver {
                     IconButton(
                       tooltip: 'Câu trước',
                       icon: const Icon(Icons.skip_previous),
-                      onPressed: () => _go(_index - 1),
+                      onPressed: _player.previous,
                     ),
                     IconButton.filled(
-                      tooltip: _playing ? 'Tạm dừng' : 'Nghe tiếp',
+                      tooltip: playing ? 'Tạm dừng' : 'Nghe tiếp',
                       iconSize: 32,
-                      icon: Icon(_playing ? Icons.pause : Icons.play_arrow),
-                      onPressed: _playing ? _pause : _play,
+                      icon: Icon(playing ? Icons.pause : Icons.play_arrow),
+                      onPressed: playing ? _player.pause : _player.play,
                     ),
                     IconButton(
                       tooltip: 'Câu sau',
                       icon: const Icon(Icons.skip_next),
-                      onPressed: () => _go(_index + 1),
+                      onPressed: _player.next,
                     ),
                   ],
                 ),

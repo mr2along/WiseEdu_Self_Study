@@ -40,10 +40,14 @@ class Question {
     required this.groups,
     required this.criticalIn,
     this.image,
+    this.imageDescription,
     this.explanation,
   });
 
-  factory Question.fromJson(Map<String, dynamic> json) {
+  factory Question.fromJson(
+    Map<String, dynamic> json, {
+    String? imageDescription,
+  }) {
     Set<BankGroup> groups(String key) => {
       for (final name in json[key] as List? ?? const [])
         BankGroup.values.byName(name as String),
@@ -57,6 +61,7 @@ class Question {
       groups: groups('groups'),
       criticalIn: groups('criticalIn'),
       image: json['image'] as String?,
+      imageDescription: imageDescription,
       explanation: json['explanation'] as String?,
     );
     if (question.answer < 0 || question.answer >= question.options.length) {
@@ -75,6 +80,10 @@ class Question {
   final Set<BankGroup> groups;
   final Set<BankGroup> criticalIn;
   final String? image;
+
+  /// Lời tả [image] cho chế độ nghe. Chỉ tả những gì nhìn thấy, không nêu tên
+  /// biển hay đáp án.
+  final String? imageDescription;
   final String? explanation;
 
   bool isCritical(LicenseClass license) => criticalIn.contains(license.bank);

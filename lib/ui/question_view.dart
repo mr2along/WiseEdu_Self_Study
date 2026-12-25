@@ -14,6 +14,7 @@ class QuestionView extends StatelessWidget {
     required this.reveal,
     required this.onSelect,
     this.critical = false,
+    this.showImageDescription = false,
   });
 
   final Question question;
@@ -21,6 +22,7 @@ class QuestionView extends StatelessWidget {
   final int? selected;
   final bool reveal;
   final bool critical;
+  final bool showImageDescription;
   final ValueChanged<int>? onSelect;
 
   @override
@@ -41,6 +43,11 @@ class QuestionView extends StatelessWidget {
         if (question.image case final image?) ...[
           const SizedBox(height: 16),
           Center(child: QuestionImage(image)),
+          if (showImageDescription)
+            if (question.imageDescription case final text?) ...[
+              const SizedBox(height: 8),
+              Text(text, style: theme.textTheme.bodySmall),
+            ],
         ],
         const SizedBox(height: 16),
         for (var i = 0; i < question.options.length; i++) ...[

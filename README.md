@@ -5,7 +5,7 @@ App Android ôn thi lý thuyết giấy phép lái xe Việt Nam, viết bằng 
 ## Chức năng
 
 - Học tự động: mỗi ngày app xếp sẵn câu cần ôn và câu mới theo ngày thi, tự chuyển câu, câu sai tự quay lại.
-- Nghe câu hỏi và đáp án bằng giọng đọc tiếng Việt có trên máy.
+- Nghe đủ mọi câu của hạng đang chọn, gồm lời tả hình của 318 câu có hình, bằng giọng đọc tiếng Việt có trên máy. Vẫn đọc khi tắt màn hình, có nút điều khiển ở màn hình khóa, và nhớ câu đang nghe dở.
 - Ôn câu hỏi theo sáu chương, chấm ngay sau khi chọn.
 - Thi thử tính giờ theo đúng số câu, thời gian và điểm đạt của từng hạng A1, A, B1, B, C1, C, D.
 - Ôn riêng câu điểm liệt, câu hay sai và câu đã lưu.
@@ -42,6 +42,8 @@ python3 tools/import_bank.py 600-cau-hoi-sat-hach.pdf
 ```
 
 Nhóm 250 câu xe máy, 300 câu B1 và các câu điểm liệt lấy từ phụ lục Công văn 2262/CSGT-P5. Bộ câu hỏi cho đề từ 1/3/2027 chưa có ở đây; khi Cục công bố, cần nhập bộ mới trước ngày áp dụng.
+
+`assets/questions/image_descriptions.json` chứa lời tả hình cho chế độ nghe, viết tay theo số câu và không bị lệnh nhập ở trên ghi đè. Lời tả chỉ nêu những gì nhìn thấy, không nêu tên biển hay đáp án. Khi nhập bộ câu hỏi mới, phải viết lại lời tả; `flutter test` báo lỗi nếu câu có hình nào thiếu.
 
 Hình biển báo được vẽ lại bằng `tools/build_signs.py`.
 
@@ -103,3 +105,4 @@ ORG_GRADLE_PROJECT_ADMOB_APP_ID=<mã ứng dụng> flutter build appbundle --rel
 ```
 
 5. Viết chính sách quyền riêng tư và khai báo Data safety cho AdMob.
+6. Trên Play Console, khai báo dịch vụ chạy nền loại phát phương tiện (media playback) cho chế độ nghe khi tắt màn hình.

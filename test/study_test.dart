@@ -3,6 +3,7 @@ import 'package:gplx_tuhoc/data/app_state.dart';
 import 'package:gplx_tuhoc/data/models.dart';
 import 'package:gplx_tuhoc/data/question_bank.dart';
 import 'package:gplx_tuhoc/services/ads_service.dart';
+import 'package:gplx_tuhoc/services/listen_player.dart';
 import 'package:gplx_tuhoc/services/pro_service.dart';
 import 'package:gplx_tuhoc/services/services.dart';
 import 'package:gplx_tuhoc/services/speech_service.dart';
@@ -183,7 +184,7 @@ void main() {
     await pumpPage(
       tester,
       state,
-      ListenPage(questions: state.questions, speech: speech),
+      ListenPage(questions: state.questions, speech: speech, background: false),
     );
     for (var i = 0; i < 12; i++) {
       await tester.pump(const Duration(seconds: 1));
@@ -193,5 +194,83 @@ void main() {
     expect(speech.spoken.where((s) => s == 'Nội dung câu 2').length, 1);
     expect(state.lastResult(1), isNull);
     expect(find.byTooltip('Nghe tiếp'), findsOneWidget);
+  });
+
+  test('mọi câu có hình đều có lời tả, và chế độ nghe đủ 600 câu', () async {
+    final bank = await QuestionBank.load();
+    for (final q in bank.questions) {
+      expect(
+        q.imageDescription?.trim().isNotEmpty ?? false,
+        q.image != null,
+        reason: 'câu ${q.id}',
+      );
+    }
+    SharedPreferences.setMockInitialValues({'license': 'b'});
+    final state = AppState(bank, await SharedPreferences.getInstance());
+    expect(state.listeningQuestions.length, 600);
+    state.setLicense(LicenseClass.a1);
+    expect(state.listeningQuestions.length, 250);
+  });
+
+  testWidgets('đọc lời tả hình trước phương án, chạy tiếp khi tắt màn hình', (
+    tester,
+  ) async {
+    final speech = _FakeSpeech();
+    const question = Question(
+      id: 1,
+      chapter: Chapter.signs,
+      text: 'Biển nào?',
+      options: ['Biển 1', 'Biển 2'],
+      answer: 1,
+      groups: {},
+      criticalIn: {},
+      image: 'hinh.webp',
+      imageDescription: 'Có hai biển.',
+    );
+    final player = ListenPlayer(questions: [question], speech: speech)..play();
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pump(const Duration(seconds: 1));
+    expect(speech.spoken, [
+      'Biển nào?',
+      'Hình: Có hai biển.',
+      '1. Biển 1',
+      '2. Biển 2',
+      'Đáp án đúng: 2. Biển 2',
+    ]);
+    expect(player.playing, isFalse);
+    player.dispose();
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+  });
+
+  testWidgets('mở lại chế độ nghe thì tiếp tục câu đang nghe dở', (
+    tester,
+  ) async {
+    final state = await _state(3);
+    Future<_FakeSpeech> open() async {
+      final speech = _FakeSpeech();
+      await pumpPage(
+        tester,
+        state,
+        ListenPage(
+          key: UniqueKey(),
+          questions: state.questions,
+          speech: speech,
+          background: false,
+        ),
+      );
+      await tester.pump();
+      return speech;
+    }
+
+    await open();
+    await tester.tap(find.byTooltip('Câu sau'));
+    await tester.pump(const Duration(seconds: 1));
+    final speech = await open();
+    expect(speech.spoken.first, 'Nội dung câu 2');
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 5));
   });
 }

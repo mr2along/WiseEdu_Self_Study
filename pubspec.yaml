@@ -20,6 +20,8 @@ dependencies:
   wakelock_plus: ^1.8.2
   webview_flutter: ^4.14.1
   webview_flutter_android: ^4.14.1
+  audio_service: ^0.18.19
+  audio_session: ^0.2.4
 
 dev_dependencies:
   flutter_test:

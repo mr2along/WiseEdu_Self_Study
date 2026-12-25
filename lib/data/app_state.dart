@@ -68,6 +68,7 @@ class AppState extends ChangeNotifier {
   static const _kAnswers = 'answers';
   static const _kReviews = 'reviews';
   static const _kSaved = 'saved';
+  static const _kListened = 'listened';
   static const _kExams = 'exams';
   static const _maxExams = 50;
 
@@ -107,16 +108,21 @@ class AppState extends ChangeNotifier {
     examDay: _examDate == null ? null : dayNumber(_examDate!),
   );
 
-  /// Câu nghe được mà không cần nhìn hình: câu sai trước, rồi câu chưa học.
+  /// Mọi câu của hạng đang chọn: câu sai trước, rồi câu chưa học.
   List<Question> get listeningQuestions {
     int rank(Question q) => switch (_answers[q.id]) {
       false => 0,
       null => 1,
       true => 2,
     };
-    final list = questions.where((q) => q.image == null).toList();
+    final list = questions;
     return [for (var r = 0; r < 3; r++) ...list.where((q) => rank(q) == r)];
   }
+
+  /// Câu đang nghe dở lần trước, null nếu chưa nghe.
+  int? get lastListened => _prefs.getInt(_kListened);
+  set lastListened(int? id) =>
+      id == null ? _prefs.remove(_kListened) : _prefs.setInt(_kListened, id);
 
   bool isSaved(int id) => _saved.contains(id);
 
