@@ -57,6 +57,9 @@ class _DrivePageState extends State<DrivePage>
   bool _canSpeak = false;
   late bool _sound = widget.store.sound;
   bool _paused = false;
+
+  /// Có cửa sổ khác che app, xe đứng yên.
+  bool _away = false;
   bool _leaving = false;
   _View _view = _View.driver;
 
@@ -115,7 +118,13 @@ class _DrivePageState extends State<DrivePage>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state != AppLifecycleState.resumed && !_paused && !_leaving) _pause();
+    _away = state != AppLifecycleState.resumed;
+    // Vừa vào màn hình thì có thể chỉ là lời nhắc toàn màn hình của Android,
+    // chờ người chơi quay lại chứ không mở bảng tạm dừng.
+    if (_away && _session.time > 1 && !_paused && !_leaving) {
+      if (_adjusting) _stopAdjusting();
+      unawaited(_pause());
+    }
   }
 
   @override
@@ -141,7 +150,7 @@ class _DrivePageState extends State<DrivePage>
       _frame.value++;
       return;
     }
-    if (_paused || _leaving || _loading) return;
+    if (_paused || _leaving || _loading || _away) return;
     _pending += dt;
     while (_pending >= _step) {
       _pending -= _step;

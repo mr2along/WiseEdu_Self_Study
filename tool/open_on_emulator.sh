@@ -35,6 +35,8 @@ until [ "$("$adb" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 
 done
 "$adb" shell getprop ro.build.version.release
 "$adb" install "$apk"
+# Bỏ lời nhắc toàn màn hình của Android, vì nó che nút cần bấm.
+"$adb" shell settings put secure immersive_mode_confirmations confirmed
 
 crashed() {
   local log=$out/logcat-$1.txt

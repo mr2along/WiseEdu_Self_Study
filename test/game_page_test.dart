@@ -222,6 +222,29 @@ void main() {
     expect(Mirrors.decode('hỏng').of(Mirror.right), (0, 0));
   });
 
+  testWidgets(
+    'lời nhắc của Android che lúc mới vào thì chờ, không mở tạm dừng',
+    (tester) async {
+      final session = await _open(
+        tester,
+        () => CitySession(transmission: Transmission.automatic),
+      );
+      void to(AppLifecycleState state) =>
+          tester.binding.handleAppLifecycleStateChanged(state);
+      to(AppLifecycleState.inactive);
+      await _run(tester, 2);
+      expect(session.time, 0);
+      expect(find.text('Lái tiếp'), findsNothing);
+      to(AppLifecycleState.resumed);
+      await _run(tester, 2);
+      expect(session.time, greaterThan(1));
+      to(AppLifecycleState.inactive);
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('Lái tiếp'), findsOneWidget);
+      to(AppLifecycleState.resumed);
+    },
+  );
+
   testWidgets('bàn phím lái được trên bản web', (tester) async {
     final session = await _open(
       tester,

@@ -550,7 +550,8 @@ function loop(now) {
   requestAnimationFrame(loop);
   const gap = (now - last) / 1000, dt = Math.min(0.1, gap);
   last = now;
-  if (view.paused || document.hidden) return;
+  // Khung đầu tiên luôn vẽ, để tạm dừng lúc đang dựng cảnh không bị coi là hỏng.
+  if (document.hidden || (view.paused && view.shown)) return;
   if (!started && view.own) { started = true; tell(`drawing ${view.gpu()}`); }
   // Đổi cỡ khung sẽ xóa hình, nên phải làm trước khi vẽ.
   if (view.shown) view.adapt(gap);
