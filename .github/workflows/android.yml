@@ -44,6 +44,25 @@ jobs:
         run: |
           sudo chmod 666 /dev/kvm
           tool/open_on_emulator.sh build/app/outputs/flutter-apk/app-x86_64-release.apk build/emulator
+      - name: TẠM - tái hiện lỗi cũ
+        if: always()
+        run: |
+          sed -i /strictFullMode/d android/gradle.properties
+          flutter build apk --release --target-platform android-x64 --split-per-abi
+          tool/open_on_emulator.sh build/app/outputs/flutter-apk/app-x86_64-release.apk build/emulator/cu || true
+      - name: TẠM - in ảnh
+        if: always()
+        run: |
+          python3 -c "import PIL" || pip install -q pillow
+          python3 - <<'P'
+          import base64, glob, io
+          from PIL import Image
+          for f in sorted(glob.glob('build/emulator/**/*.png', recursive=True)):
+              i = Image.open(f).convert('RGB'); i.thumbnail((540, 1200)); b = io.BytesIO(); i.save(b, 'JPEG', quality=70)
+              t = base64.b64encode(b.getvalue()).decode()
+              print('ANH', f)
+              for k in range(0, len(t), 4000): print('B64', t[k:k+4000])
+          P
       - uses: actions/upload-artifact@v4
         if: always()
         with:

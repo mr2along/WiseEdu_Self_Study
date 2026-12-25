@@ -11,15 +11,26 @@ sdk=${ANDROID_HOME:?}
 tools=$sdk/cmdline-tools/latest/bin
 adb=$sdk/platform-tools/adb
 mkdir -p "$out"
+# avdmanager và emulator mặc định tìm máy ảo ở hai nơi khác nhau.
+export ANDROID_AVD_HOME=${ANDROID_AVD_HOME:-$HOME/.android/avd}
+mkdir -p "$ANDROID_AVD_HOME"
 
 "$tools/sdkmanager" --install platform-tools emulator "$image" >/dev/null < <(yes || true)
 echo no | "$tools/avdmanager" create avd --force --name smoke --package "$image" --device pixel_6 >/dev/null
 "$sdk/emulator/emulator" -avd smoke -no-window -no-audio -no-boot-anim -no-snapshot \
   -gpu swiftshader_indirect -memory 4096 >"$out/emulator.log" 2>&1 &
-trap '"$adb" emu kill >/dev/null 2>&1 || true' EXIT
+emulator=$!
+trap '"$adb" emu kill >/dev/null 2>&1 || true; wait "$emulator" 2>/dev/null || true' EXIT
 
-timeout 420 "$adb" wait-for-device
-timeout 420 bash -c "until [ \"\$('$adb' shell getprop sys.boot_completed | tr -d '\r')\" = 1 ]; do sleep 3; done"
+deadline=$((SECONDS + ${BOOT_TIMEOUT:-420}))
+until [ "$("$adb" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; do
+  if ! kill -0 "$emulator" 2>/dev/null || [ $SECONDS -gt $deadline ]; then
+    echo '::error::Máy ảo không khởi động được'
+    tail -40 "$out/emulator.log"
+    exit 1
+  fi
+  sleep 3
+done
 "$adb" shell getprop ro.build.version.release
 "$adb" install "$apk"
 
