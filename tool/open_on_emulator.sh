@@ -39,15 +39,17 @@ done
 # Bỏ lời nhắc toàn màn hình của Android, vì nó che nút cần bấm.
 "$adb" shell settings put secure immersive_mode_confirmations confirmed
 
+# Chỉ tính lỗi của app này: dịch vụ Google trên máy ảo thỉnh thoảng cũng tự dừng.
+fatal="Gplx *: App dừng|AndroidRuntime: Process: $package|>>> $package"
 crashed() {
   local log=$out/logcat-$1.txt
   "$adb" logcat -d >"$log"
   if [ -n "$("$adb" shell pidof "$package" | tr -d '\r' || true)" ] &&
-    ! grep -qE "Gplx *: App dừng|FATAL EXCEPTION|Fatal signal" "$log"; then
+    ! grep -qE "$fatal" "$log"; then
     return 1
   fi
   echo "::error::App tự thoát ở bước $1"
-  grep -E -A40 "Gplx *: App dừng|FATAL EXCEPTION|Fatal signal" "$log" | head -80 || true
+  grep -E -A40 "$fatal" "$log" | head -80 || true
 }
 
 # Lần hai kiểm tra app vẫn mở được khi đã có dữ liệu cũ.
