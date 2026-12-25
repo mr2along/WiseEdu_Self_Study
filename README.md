@@ -9,6 +9,9 @@ App Android ôn thi lý thuyết giấy phép lái xe Việt Nam, viết bằng 
 - Ôn câu hỏi theo sáu chương, chấm ngay sau khi chọn.
 - Thi thử tính giờ theo đúng số câu, thời gian và điểm đạt của từng hạng A1, A, B1, B, C1, C, D.
 - Ôn riêng câu điểm liệt, câu hay sai và câu đã lưu.
+- Lái xe mô phỏng 3D: thi sa hình hạng B có chấm điểm, luyện từng bài, lái tự do trong phố.
+- Xe tải đường dài: lái đầu kéo kèm rơ moóc từ trong cabin, nhận chuyến hàng, đỗ vào kho, lấy tiền công trong game.
+- Xem đường thật bằng Google Street View (cần khóa Google Maps, xem mục Lái xe mô phỏng).
 - Tra cứu biển báo, con số và quy tắc cần nhớ.
 - Lưu tiến độ và lịch sử thi trên máy.
 - Quảng cáo AdMob và gói Pro mua một lần: tắt quảng cáo, dùng phần học tự động sau 7 ngày thử. Khi `pro_lifetime` chưa được bán trên Play Console, phần học tự động không bị khóa.
@@ -44,6 +47,35 @@ Nhóm 250 câu xe máy, 300 câu B1 và các câu điểm liệt lấy từ ph�
 
 Hình biển báo được vẽ lại bằng `tools/build_signs.py`.
 
+## Lái xe mô phỏng
+
+Mã nằm trong `lib/game/`. Luật chơi, cách xe chạy và chấm điểm viết bằng Dart, chạy không cần mạng. Có hai cách dựng hình:
+
+- **Chân thật** (mặc định trên Android): `ui/real_view.dart` mở WebView chạy trang WebGL trong `assets/real/`. App gửi sân bãi một lần (`world_recorder.dart`), rồi gửi trạng thái xe ở mỗi khung hình (`live_state.dart`). Trang tự hạ chất lượng khi máy chậm; vẫn quá chậm thì app chuyển sang bản nhẹ.
+- **Nhẹ**: vẽ trên Canvas (`scene.dart` và các tệp `*_view.dart`), dùng cho máy yếu và bản web.
+
+Mã nguồn trang WebGL nằm ở `tool/real_view/`. Sửa xong thì đóng gói lại: `cd tool/real_view && npm install && npm run build`.
+
+Các tệp chính:
+
+- `course.dart`, `course_session.dart`: sân 11 bài và phần chấm điểm. Mức trừ theo Thông tư 12/2025/TT-BCA, kích thước hình theo QCVN 15:2026/BCA. Xe số tự động được miễn bài thay đổi số. Từ 1/3/2027 áp dụng Thông tư 108/2026/TT-BCA; cần đối chiếu lại với toàn văn phụ lục trước ngày đó.
+- `city_session.dart`: lái tự do, có đèn tín hiệu, xe cộ, người đi bộ. Mức trừ điểm ở chế độ này do app tự đặt.
+- `haul_session.dart`, `highway.dart`, `truck.dart`: xe tải đường dài. Quốc lộ, khoảng cách và tiền công do app tự đặt; tên kho chỉ để dễ nhớ.
+- `cabin_view.dart`, `mirrors.dart`: chỗ đặt các bộ phận khoang lái, khoang lái của đồ họa nhẹ, góc gương người lái đã chỉnh. Khoang của đồ họa chân thật ở `tool/real_view/src/vehicles.js`; máy dọc dùng khoang thu hẹp bề ngang để thấy đủ gương.
+- Đồ họa chân thật chạy chậm thì app thử cách ghép WebView còn lại, vẫn chậm mới về đồ họa nhẹ. Số đo lần gần nhất hiện ở công tắc "Đồ họa chân thật" và trong hộp Tạm dừng.
+- `test/game_driver.dart`: người lái máy, chạy trọn 11 bài để kiểm tra sân đi được và chấm đúng.
+
+Mục **Xem đường thật** mở `StreetViewActivity` của Android. Để bật:
+
+1. Tạo dự án trên [Google Cloud](https://console.cloud.google.com/google/maps-apis), gắn tài khoản thanh toán và bật **Maps SDK for Android**.
+2. Tạo khóa API, giới hạn theo ứng dụng Android với mã `vn.wiseedu.gplx_tuhoc` và SHA-1 của khóa ký.
+3. Đặt hạn mức và cảnh báo ngân sách. Google miễn phí 5.000 lượt mở Street View mỗi tháng, sau đó 14 USD cho 1.000 lượt (giá tra ngày 24/12/2026).
+4. Build kèm khóa: `ORG_GRADLE_PROJECT_MAPS_API_KEY=<khóa> flutter build apk --release`.
+
+Người học giữ Ga và Phanh, xoay vô lăng để rẽ. Giữa hai ảnh, khung nhìn phóng dần rồi mới chuyển ảnh; đây vẫn là chuỗi ảnh chụp, không phải video. Phần tính toán nằm trong `StreetDriver.kt`, kiểm tra bằng `./gradlew :app:testDebugUnitTest` trong thư mục `android/` (chạy sau lần `flutter build` đầu tiên). Mỗi lần mở màn hình chỉ tạo một khung Street View vì Google tính phí theo khung.
+
+Không có khóa thì app vẫn build được và mục này bị khóa. Điều khoản Google cấm lưu ảnh Street View và cấm đặt ảnh cạnh bản đồ không phải của Google.
+
 ## Chạy và build
 
 Cần Flutter 3.50.4 trở lên và JDK 21. Với JDK 17, bước lint của bản release bị lỗi.
@@ -55,7 +87,9 @@ flutter run
 flutter build apk --release
 ```
 
-GitHub Actions build APK cho mỗi lần push; tải file ở mục Artifacts của lần chạy.
+Bản nhỏ (khoảng 16 MB) để gửi thẳng cho điện thoại 64-bit: `ORG_GRADLE_PROJECT_SIDELOAD=1 flutter build apk --release --target-platform android-arm64 --split-per-abi`.
+
+GitHub Actions build APK nhỏ này cho mỗi lần push; tải file ở mục Artifacts của lần chạy.
 
 ## Trước khi phát hành
 

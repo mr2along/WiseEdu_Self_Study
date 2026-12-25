@@ -46,6 +46,11 @@ void main() {
     tester,
   ) async {
     final state = await _pump(tester);
+    await tester.scrollUntilVisible(
+      find.text(Chapter.rules.title),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.tap(find.text(Chapter.rules.title));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Đáp án sai'));

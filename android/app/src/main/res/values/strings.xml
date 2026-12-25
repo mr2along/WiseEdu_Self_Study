@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="crash_message">App vừa gặp lỗi và phải dừng. Bạn chụp màn hình này gửi lại để được sửa nhé.</string>
+    <string name="crash_copy">Sao chép nội dung lỗi</string>
+    <string name="crash_reopen">Mở lại app</string>
+</resources>
