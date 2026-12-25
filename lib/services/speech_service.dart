@@ -20,7 +20,7 @@ class SpeechService {
 
   /// Hoàn tất khi đọc xong hoặc khi bị [stop].
   Future<void> speak(String text) async {
-    await _tts.speak(text, focus: true);
+    await _tts.speak(text);
   }
 
   Future<void> stop() async {

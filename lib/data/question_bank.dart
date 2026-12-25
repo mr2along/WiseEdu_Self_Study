@@ -8,18 +8,30 @@ class QuestionBank {
   QuestionBank({required this.version, required this.questions})
     : _byId = {for (final q in questions) q.id: q};
 
-  factory QuestionBank.fromJson(Map<String, dynamic> json) => QuestionBank(
+  factory QuestionBank.fromJson(
+    Map<String, dynamic> json, {
+    Map<String, dynamic> imageDescriptions = const {},
+  }) => QuestionBank(
     version: json['version'] as String,
     questions: [
       for (final q in json['questions'] as List)
-        Question.fromJson(q as Map<String, dynamic>),
+        Question.fromJson(
+          q as Map<String, dynamic>,
+          imageDescription: imageDescriptions['${q['id']}'] as String?,
+        ),
     ],
   );
 
-  static Future<QuestionBank> load() async => QuestionBank.fromJson(
-    jsonDecode(await rootBundle.loadString('assets/questions/bank.json'))
-        as Map<String, dynamic>,
-  );
+  static Future<QuestionBank> load() async {
+    final [bank, descriptions] = await Future.wait([
+      _loadJson('assets/questions/bank.json'),
+      _loadJson('assets/questions/image_descriptions.json'),
+    ]);
+    return QuestionBank.fromJson(bank, imageDescriptions: descriptions);
+  }
+
+  static Future<Map<String, dynamic>> _loadJson(String asset) async =>
+      jsonDecode(await rootBundle.loadString(asset)) as Map<String, dynamic>;
 
   final String version;
 

@@ -18,6 +18,8 @@ dependencies:
   flutter_svg: ^2.6.0
   flutter_tts: ^4.2.5
   wakelock_plus: ^1.8.2
+  audio_service: ^0.18.19
+  audio_session: ^0.2.4
 
 dev_dependencies:
   flutter_test:

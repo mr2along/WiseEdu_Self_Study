@@ -1,5 +1,6 @@
 package vn.wiseedu.gplx_tuhoc
 
-import io.flutter.embedding.android.FlutterActivity
+import com.ryanheise.audioservice.AudioServiceActivity
 
-class MainActivity : FlutterActivity()
+// Dùng chung engine với dịch vụ nghe nền, để đọc tiếp khi màn hình tắt.
+class MainActivity : AudioServiceActivity()
