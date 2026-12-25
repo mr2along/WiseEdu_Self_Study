@@ -1114,7 +1114,7 @@ class _Chip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
     decoration: BoxDecoration(
       color: const Color(0xF2FFFFFF),
       borderRadius: BorderRadius.circular(8),
@@ -1123,6 +1123,7 @@ class _Chip extends StatelessWidget {
       text,
       style: const TextStyle(
         color: Color(0xFF15181B),
+        fontSize: 12.5,
         fontWeight: FontWeight.w700,
       ),
     ),

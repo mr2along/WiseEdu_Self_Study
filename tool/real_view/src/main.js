@@ -18,7 +18,7 @@ window.addEventListener('error', (e) => tell(`error: ${e.message}`));
 window.addEventListener('unhandledrejection', (e) => tell(`error: ${e.reason}`));
 
 const QUALITY = [
-  { ratio: 0.7, shadow: 0, mirror: 0 },
+  { ratio: 0.7, shadow: 0, mirror: 3 },
   { ratio: 0.85, shadow: 1024, mirror: 2 },
   { ratio: 1.15, shadow: 1024, mirror: 1 },
   { ratio: 1.5, shadow: 2048, mirror: 1 },
@@ -67,7 +67,7 @@ class View {
     this.motion = { pitch: 0, roll: 0, pitchV: 0, rollV: 0, speed: 0, accel: 0 };
     this.mirrorTurn = 0;
     this.clock = 0;
-    this.level = 0;
+    this.level = 3;
     this.stats = { frames: 0, time: 0, work: 0, settle: 3 };
     this.applyQuality();
     window.addEventListener('resize', () => this.resize());
@@ -137,6 +137,7 @@ class View {
       m.mesh.material.map = m.target.texture;
     }
     this.dialClock = 1;
+    this.mirrorTurn = 0;
     this.wheelAt = undefined;
   }
 
@@ -435,8 +436,9 @@ class View {
 
   /** Mỗi khung hình chỉ vẽ lại một gương. */
   reflect() {
-    const every = this.quality.mirror, list = this.cabin.mirrors;
-    if (!every || this.frameId % every) return;
+    // Mức thấp thì gương làm mới thưa hơn, nhưng không gương nào bị tối đen.
+    const list = this.cabin.mirrors;
+    if (this.mirrorTurn >= list.length && this.frameId % this.quality.mirror) return;
     const m = list[this.mirrorTurn++ % list.length], matrix = this.own.root.matrixWorld;
     m.camera.position.set(...m.at).applyMatrix4(matrix);
     const [turn, tip] = this.angles?.[m.name] ?? [0, 0], yaw = m.yaw + turn, pitch = (m.pitch ?? -0.03) + tip;
@@ -483,7 +485,7 @@ class View {
         this.applyQuality();
         this.resize();
         s.settle = 1;
-      } else if (ms > 1e9 && (s.bad = (s.bad ?? 0) + 1) >= 2 && !this.reported) {
+      } else if (ms > 80 && (s.bad = (s.bad ?? 0) + 1) >= 2 && !this.reported) {
         this.reported = true;
         tell('slow');
       }
