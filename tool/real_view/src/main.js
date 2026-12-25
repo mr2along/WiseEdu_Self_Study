@@ -489,8 +489,9 @@ function loop(now) {
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
   if (view.paused || document.hidden) return;
-  view.frame(dt);
+  // Đổi cỡ khung sẽ xóa hình, nên phải làm trước khi vẽ.
   if (view.shown) view.adapt(dt);
+  view.frame(dt);
 }
 
 window.Real = {
