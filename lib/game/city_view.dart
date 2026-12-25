@@ -244,7 +244,7 @@ abstract final class CityView {
     if (scene.recorder != null) scene.paintObjects();
   }
 
-  static void paint(Scene scene, CitySession session) {
+  static void paint(Scene scene, CitySession session, {bool cab = false}) {
     paintWorld(scene);
     _target(scene, session);
     for (final v in session.vehicles) {
@@ -271,10 +271,12 @@ abstract final class CityView {
     }
     _lights(scene, session);
     final car = session.car;
-    scene.object(
-      max(0, scene.distanceTo(car.center) - 1),
-      () => paintPlayer(scene, car, session.time),
-    );
+    if (!cab) {
+      scene.object(
+        max(0, scene.distanceTo(car.center) - 1),
+        () => paintPlayer(scene, car, session.time),
+      );
+    }
     scene.paintObjects();
   }
 

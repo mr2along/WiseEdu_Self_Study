@@ -58,7 +58,9 @@ Các tệp chính:
 
 - `course.dart`, `course_session.dart`: sân 11 bài và phần chấm điểm. Mức trừ theo Thông tư 12/2025/TT-BCA, kích thước hình theo QCVN 15:2026/BCA. Xe số tự động được miễn bài thay đổi số. Từ 1/3/2027 áp dụng Thông tư 108/2026/TT-BCA; cần đối chiếu lại với toàn văn phụ lục trước ngày đó.
 - `city_session.dart`: lái tự do, có đèn tín hiệu, xe cộ, người đi bộ. Mức trừ điểm ở chế độ này do app tự đặt.
-- `haul_session.dart`, `highway.dart`, `truck.dart`: xe tải đường dài. Quốc lộ, khoảng cách và tiền công do app tự đặt; tên kho chỉ để dễ nhớ. `cabin_view.dart` vẽ khoang lái và gương.
+- `haul_session.dart`, `highway.dart`, `truck.dart`: xe tải đường dài. Quốc lộ, khoảng cách và tiền công do app tự đặt; tên kho chỉ để dễ nhớ.
+- `cabin_view.dart`, `mirrors.dart`: chỗ đặt các bộ phận khoang lái, khoang lái của đồ họa nhẹ, góc gương người lái đã chỉnh. Khoang của đồ họa chân thật ở `tool/real_view/src/vehicles.js`; máy dọc dùng khoang thu hẹp bề ngang để thấy đủ gương.
+- Đồ họa chân thật chạy chậm thì app thử cách ghép WebView còn lại, vẫn chậm mới về đồ họa nhẹ. Số đo lần gần nhất hiện ở công tắc "Đồ họa chân thật" và trong hộp Tạm dừng.
 - `test/game_driver.dart`: người lái máy, chạy trọn 11 bài để kiểm tra sân đi được và chấm đúng.
 
 Mục **Xem đường thật** mở `StreetViewActivity` của Android. Để bật:

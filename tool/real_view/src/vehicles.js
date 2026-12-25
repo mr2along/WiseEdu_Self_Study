@@ -322,12 +322,19 @@ export function walker(index) {
 const soft = (color, rough = 0.85) => std(color, rough, 0, { envMapIntensity: 1.1 });
 
 function steeringWheel(radius) {
-  const b = new Batch(), leather = soft(0x141516, 0.6);
-  b.add(leather, new THREE.TorusGeometry(radius, radius * 0.085, 14, 48));
-  b.add(leather, new THREE.CylinderGeometry(radius * 0.32, radius * 0.36, 0.05, 28).rotateX(Math.PI / 2));
-  for (const a of [0, Math.PI, -Math.PI / 2]) b.add(leather, new THREE.BoxGeometry(radius * 0.8, radius * 0.17, 0.022).translate(radius * 0.58, 0, 0), { turn: [0, 0, a] });
-  b.add(chrome, new THREE.TorusGeometry(radius * 0.13, radius * 0.02, 8, 24).translate(0, 0, 0.028));
-  const wheel = b.build();
+  const b = new Batch(), leather = soft(0x17181a, 0.6), satin = std(0xaeb4b9, 0.35, 0.8), r = radius;
+  b.add(leather, new THREE.TorusGeometry(r, r * 0.088, 16, 56));
+  // Túi khí hình thang bo tròn, ba chấu có nẹp bạc và cụm nút.
+  b.add(leather, new THREE.SphereGeometry(1, 28, 18).scale(r * 0.36, r * 0.3, r * 0.14).translate(0, -r * 0.03, r * 0.02));
+  for (const side of [-1, 1]) {
+    b.add(leather, new THREE.BoxGeometry(r * 0.72, r * 0.24, r * 0.1).translate(side * r * 0.62, r * 0.01, 0));
+    b.add(satin, new THREE.BoxGeometry(r * 0.4, r * 0.035, r * 0.11).translate(side * r * 0.63, -r * 0.11, r * 0.004));
+    b.add(soft(0x303438, 0.5), new THREE.BoxGeometry(r * 0.2, r * 0.13, r * 0.12).translate(side * r * 0.56, r * 0.03, r * 0.004));
+  }
+  b.add(leather, new THREE.BoxGeometry(r * 0.3, r * 0.7, r * 0.09).translate(0, -r * 0.6, 0));
+  b.add(satin, new THREE.BoxGeometry(r * 0.12, r * 0.42, r * 0.1).translate(0, -r * 0.62, r * 0.004));
+  b.add(satin, new THREE.TorusGeometry(r * 0.085, r * 0.014, 8, 28).scale(1.25, 1, 1).translate(0, 0, r * 0.155));
+  const wheel = b.build({ receive: false });
   const tilt = new THREE.Group();
   tilt.add(wheel);
   return [tilt, wheel];
@@ -337,46 +344,59 @@ function steeringWheel(radius) {
 export function gauges(truck) {
   const [c, g] = canvas(512, 208), map = texture(c, { repeat: false });
   const maxSpeed = truck ? 120 : 200, maxRpm = truck ? 3 : 8;
-  const dial = (x, value, max, step, label, big) => {
-    const from = Math.PI * 0.8, span = Math.PI * 1.4;
-    g.lineWidth = 9;
+  const dial = (x, y, r, value, max, step, label, big, size) => {
+    const from = Math.PI * 0.78, span = Math.PI * 1.44, at = (v) => from + span * Math.min(1, v / max);
+    g.lineWidth = r * 0.09;
     g.strokeStyle = '#20272c';
-    g.beginPath(); g.arc(x, 112, 84, from, from + span); g.stroke();
+    g.beginPath(); g.arc(x, y, r, from, from + span); g.stroke();
     g.strokeStyle = '#45c3ff';
-    g.beginPath(); g.arc(x, 112, 84, from, from + span * Math.min(1, value / max)); g.stroke();
-    g.fillStyle = '#c9d3d8';
-    g.font = '600 15px Roboto, Arial, sans-serif';
+    g.beginPath(); g.arc(x, y, r, from, at(value)); g.stroke();
+    g.strokeStyle = '#dfe6ea';
+    g.fillStyle = '#dfe6ea';
+    g.lineWidth = 2.5;
+    g.font = `600 ${Math.round(r * 0.17)}px Roboto, Arial, sans-serif`;
     for (let v = 0; v <= max; v += step) {
-      const a = from + (span * v) / max;
-      g.fillText(v, x + Math.cos(a) * 64, 112 + Math.sin(a) * 64);
+      const c = Math.cos(at(v)), s = Math.sin(at(v));
+      g.beginPath(); g.moveTo(x + c * r * 0.93, y + s * r * 0.93); g.lineTo(x + c * r * 0.82, y + s * r * 0.82); g.stroke();
+      if (max <= 120 || (v / step) % 2 === 0) g.fillText(v, x + c * r * 0.68, y + s * r * 0.68);
     }
-    const a = from + span * Math.min(1, value / max);
     g.strokeStyle = '#ff5a3c';
-    g.lineWidth = 4;
-    g.beginPath(); g.moveTo(x + Math.cos(a) * 40, 112 + Math.sin(a) * 40); g.lineTo(x + Math.cos(a) * 80, 112 + Math.sin(a) * 80); g.stroke();
+    g.lineWidth = r * 0.05;
+    const c = Math.cos(at(value)), s = Math.sin(at(value));
+    g.beginPath(); g.moveTo(x + c * r * 0.5, y + s * r * 0.5); g.lineTo(x + c * r * 0.95, y + s * r * 0.95); g.stroke();
     g.fillStyle = '#fff';
-    g.font = '700 38px Roboto, Arial, sans-serif';
-    g.fillText(big, x, 110);
+    g.font = `700 ${size}px Roboto, Arial, sans-serif`;
+    g.fillText(big, x, y);
     g.fillStyle = '#8b979e';
-    g.font = '500 14px Roboto, Arial, sans-serif';
-    g.fillText(label, x, 140);
+    g.font = '500 13px Roboto, Arial, sans-serif';
+    g.fillText(label, x, y + size * 0.78);
   };
   return {
     material: new THREE.MeshBasicMaterial({ map }),
-    draw(speed, rpm, gear, left, right) {
+    draw(speed, rpm, gear, left, right, brake) {
       g.fillStyle = '#07090b';
       g.fillRect(0, 0, 512, 208);
       g.textAlign = 'center';
       g.textBaseline = 'middle';
       const kmh = Math.abs(speed) * 3.6;
-      dial(112, kmh, maxSpeed, truck ? 20 : 40, 'km/h', Math.round(kmh));
-      dial(400, rpm / 1000, maxRpm, 1, 'x1000 v/ph', (rpm / 1000).toFixed(1));
+      dial(256, 106, 92, kmh, maxSpeed, 20, 'km/h', Math.round(kmh), 46);
+      dial(84, 122, 70, rpm / 1000, maxRpm, 1, 'x1000 v/ph', (rpm / 1000).toFixed(1), 26);
+      g.strokeStyle = '#20272c';
+      g.lineWidth = 6;
+      g.beginPath(); g.arc(428, 122, 70, 0, 7); g.stroke();
       g.fillStyle = '#fff';
-      g.font = '700 54px Roboto, Arial, sans-serif';
-      g.fillText(gear, 256, 120);
+      g.font = '700 66px Roboto, Arial, sans-serif';
+      g.fillText(gear, 428, 118);
+      g.fillStyle = '#8b979e';
+      g.font = '500 14px Roboto, Arial, sans-serif';
+      g.fillText('SỐ', 428, 162);
+      if (brake) {
+        g.fillStyle = '#ff4a3a';
+        g.fillText('PHANH', 428, 76);
+      }
       for (const [on, s] of [[left, -1], [right, 1]]) {
         g.fillStyle = on ? '#2be36b' : '#1a2420';
-        g.beginPath(); g.moveTo(256 + s * 46, 40); g.lineTo(256 + s * 20, 24); g.lineTo(256 + s * 20, 56); g.fill();
+        g.beginPath(); g.moveTo(256 + s * 146, 26); g.lineTo(256 + s * 116, 8); g.lineTo(256 + s * 116, 44); g.fill();
       }
       map.needsUpdate = true;
     },
@@ -401,53 +421,193 @@ function mirrorPlane(width, height) {
   return new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ color: 0xdfe6ea }));
 }
 
-/** Khoang xe con. Mắt người lái ở [eye]. */
-export function carCabin(color) {
-  const root = new THREE.Group(), b = new Batch(), dash = soft(0x3a3d41), dark = soft(0x1d1f21), light = soft(0xb5b0a6), wood = soft(0x4a4e52, 0.4);
-  const across = (points) => loft([-0.8, -0.4, 0, 0.4, 0.8].map((y) => points.map(([x, z]) => [x, y, z])).reverse());
-  b.add(dash, across([[2.2, 0.93], [1.95, 0.95], [1.72, 0.94], [1.62, 0.9], [1.585, 0.82], [1.62, 0.66], [1.75, 0.5]]));
-  b.box(wood, 1.575, -0.76, 0.785, 1.6, 0.1, 0.812);
-  b.box(dark, 1.555, -0.2, 0.87, 1.575, 0.04, 1.0, { round: 0.008 });
-  b.box(dark, -0.4, -0.8, 0.24, 2.2, 0.8, 0.28);
-  b.box(dark, 1.74, -0.8, 0.26, 1.8, 0.8, 0.7);
-  for (const y of [-0.6, 0.66]) b.box(dark, 1.57, y - 0.08, 0.83, 1.6, y + 0.08, 0.9, { round: 0.01 });
-  // Chụp đồng hồ.
-  b.add(dash, cowl(0.36, 0.19, 0.9, 0.115, 1.8, 1.54));
-  // Ngồi trong xe chỉ thấy nắp ca pô, không vẽ phần vỏ còn lại.
-  b.add(paint(color), bonnet);
-  // Cột A, trần, cửa, ghế.
-  for (const s of [-1, 1]) {
-    b.add(dark, limb([2.16, s * 0.79, 0.9], [1.34, s * 0.63, 1.4], 0.036));
-    b.add(dark, limb([1.36, s * 0.62, 1.395], [0.1, s * 0.61, 1.4], 0.04));
-    b.add(dark, limb([0.86, s * 0.82, 0.9], [0.76, s * 0.62, 1.4], 0.05));
-    b.add(dash, new THREE.BoxGeometry(2.4, 0.1, 0.5).translate(0.95, s * 0.83, 0.69));
-    b.add(dark, limb([-0.3, s * 0.8, 0.945], [2.1, s * 0.81, 0.945], 0.022));
+/** Gương ngoài kiểu xe con: vỏ sơn cùng màu thân, viền đen, xi nhan trên vỏ. */
+function doorMirror(side, width, height, skin, blinker) {
+  const face = mirrorPlane(width, height), b = new Batch(), w = width / 2, h = height / 2;
+  b.box(soft(0x141618), 0.004, -w - 0.012, -h - 0.012, 0.05, w + 0.012, h + 0.012, { round: 0.02 });
+  b.add(skin, new THREE.SphereGeometry(1, 24, 16).scale(0.085, w * 1.14, h * 1.18).translate(0.1, 0, 0));
+  b.box(blinker, 0.03, side * (w + 0.014) - 0.008, -h * 0.1, 0.07, side * (w + 0.014) + 0.008, h * 0.35, { round: 0.006 });
+  face.add(b.build({ shadow: false, receive: false }));
+  return face;
+}
+
+/**
+ * Hai kiểu khoang: `wide` đúng tỉ lệ xe thật cho máy ngang; `tall` cho máy dọc
+ * thu hẹp bề ngang và nâng trần để kính lái, táp lô và cả hai gương cùng nằm
+ * trong khung hình hẹp.
+ */
+const SHAPES = {
+  wide: {
+    base: [2.16, 0.79, 0.92], head: [1.34, 0.62, 1.4], eye: [0.72, 0.36, 1.19], look: -0.1, glance: -0.05,
+    wheel: [1.4, 0.36, 0.775], radius: 0.185, cluster: [1.6, 0.36, 0.948], dial: [0.27, 0.105], cowl: [0.9, 0.115],
+    screen: [1.54, -0.08, 0.93], center: [1.36, 0, 1.315], face: [0.25, 0.062], outer: [1.72, 0.95, 1.0], glass: [0.2, 0.125],
+  },
+  tall: {
+    base: [1.9, 0.345, 0.95], head: [1.2, 0.3, 1.73], eye: [0.55, 0, 1.32], look: 0, glance: 0,
+    wheel: [1.17, 0.084, 0.8], radius: 0.155, cluster: [1.5, 0.128, 0.885], dial: [0.39, 0.158], cowl: [0.83, 0.17],
+    screen: [1.5, -0.225, 0.895], center: [1.3, -0.02, 1.62], face: [0.27, 0.075], outer: [1.52, 0.352, 1.2], glass: [0.24, 0.158],
+  },
+};
+
+const TRIMS = {
+  car: { upper: 0x2c2e31, lower: 0xb9aa90, ceiling: 0xcfc8ba, accent: 0xb4bac0 },
+  truck: { upper: 0x3c4045, lower: 0x77746d, ceiling: 0xbdb6a8, accent: 0x7a5639 },
+};
+
+/** Màn hình giữa: đồng hồ và nhiệt độ, chỉ để trang trí. */
+function headUnit() {
+  const [c, g] = canvas(320, 190);
+  const back = g.createLinearGradient(0, 0, 320, 190);
+  back.addColorStop(0, '#12304a');
+  back.addColorStop(1, '#0a121b');
+  g.fillStyle = back;
+  g.fillRect(0, 0, 320, 190);
+  g.fillStyle = '#e9f2f8';
+  g.textAlign = 'left';
+  g.font = '700 34px Roboto, Arial, sans-serif';
+  g.fillText('FM 91.0', 22, 56);
+  g.font = '500 18px Roboto, Arial, sans-serif';
+  g.fillStyle = '#9fb6c6';
+  g.fillText('VOV Giao thông', 22, 84);
+  ['#2f7fc1', '#2d9d78', '#c98a2b', '#8a5fc0'].forEach((color, i) => {
+    g.fillStyle = color;
+    g.beginPath();
+    g.roundRect ? g.roundRect(22 + i * 72, 118, 58, 48, 10) : g.rect(22 + i * 72, 118, 58, 48);
+    g.fill();
+  });
+  return new THREE.MeshBasicMaterial({ map: texture(c, { repeat: false }) });
+}
+
+/** Khoang lái nhìn từ ghế tài, gốc tọa độ như xe con. */
+function interior(shapeName, trimName, color, lamp) {
+  const S = SHAPES[shapeName], T = TRIMS[trimName], tall = shapeName === 'tall', truck = trimName === 'truck';
+  const root = new THREE.Group(), b = new Batch();
+  const upper = soft(T.upper, 0.8), lower = soft(T.lower, 0.85), light = soft(T.ceiling, 0.9), dark = soft(0x17191b), silver = std(T.accent, truck ? 0.4 : 0.32, truck ? 0 : 0.75);
+  const glossy = std(0x0c0e10, 0.12, 0.2);
+  const [bx, by, bz] = S.base, [hx, hy, hz] = S.head;
+  const across = (material, points, half = 0.84) =>
+    b.add(material, loft([-1, -0.5, 0, 0.5, 1].map((t) => points.map(([x, z]) => [x + t * t * -0.03, t * half, z - t * t * 0.012])).reverse()));
+
+  // Táp lô ba tầng: mặt trên đen, nẹp bạc chạy ngang, phần dưới sáng màu.
+  across(upper, [[bx + 0.04, bz], [1.9, 0.955], [1.7, 0.95], [1.61, 0.925], [1.58, 0.88], [1.6, 0.83]]);
+  across(silver, [[1.6, 0.83], [1.575, 0.826], [1.575, 0.806], [1.6, 0.802]]);
+  across(lower, [[1.6, 0.802], [1.59, 0.76], [1.63, 0.68], [1.72, 0.6]]);
+  across(dark, [[1.72, 0.6], [1.78, 0.45], [1.8, 0.24]]);
+  b.box(dark, -0.4, -0.84, 0.22, 2.0, 0.84, 0.26);
+
+  // Cụm giữa: màn hình, hai cửa gió đứng, ba núm điều hòa, cần số.
+  const [sx, sy, sz] = S.screen, wide = tall ? 0.115 : 0.105, high = tall ? 0.088 : 0.062;
+  b.box(glossy, sx + 0.004, sy - wide - 0.012, sz - high - 0.012, sx + 0.06, sy + wide + 0.012, sz + high + 0.012, { round: 0.014 });
+  root.add(new THREE.Mesh(quad([sx, sy + wide, sz - high], [sx, sy - wide, sz - high], [sx, sy - wide, sz + high], [sx, sy + wide, sz + high]), headUnit()));
+  const vent = (y, z, w, h) => {
+    b.box(silver, 1.555, y - w - 0.008, z - h - 0.008, 1.6, y + w + 0.008, z + h + 0.008, { round: 0.012 });
+    b.box(dark, 1.55, y - w, z - h, 1.575, y + w, z + h, { round: 0.008 });
+    for (let i = -2; i <= 2; i++) b.box(upper, 1.546, y - w * 0.9, z + (i * h) / 2.7 - 0.003, 1.556, y + w * 0.9, z + (i * h) / 2.7 + 0.003);
+  };
+  vent(sy - wide - 0.1, 0.885, 0.045, 0.034);
+  vent(tall ? 0.4 : 0.68, 0.885, 0.05, 0.034);
+  vent(-0.7, 0.885, 0.05, 0.034);
+  b.box(glossy, 1.565, sy - 0.13, 0.665, 1.66, sy + 0.13, 0.785, { round: 0.012 });
+  for (const d of [-0.085, 0, 0.085]) {
+    b.add(silver, new THREE.CylinderGeometry(0.028, 0.031, 0.03, 24).rotateZ(Math.PI / 2).translate(1.555, sy + d, 0.725));
+    b.add(dark, new THREE.CylinderGeometry(0.02, 0.022, 0.034, 20).rotateZ(Math.PI / 2).translate(1.552, sy + d, 0.725));
   }
-  b.add(light, quad([1.36, 0.62, 1.395], [1.36, -0.62, 1.395], [0, -0.62, 1.41], [0, 0.62, 1.41]));
-  b.box(dark, 0.4, -0.2, 0.3, 1.6, 0.1, 0.62, { round: 0.05 });
+  b.box(dark, 0.5, sy - 0.12, 0.3, 1.62, sy + 0.12, 0.56, { round: 0.04 });
+  b.box(upper, 1.12, sy - 0.07, 0.555, 1.42, sy + 0.07, 0.57, { round: 0.006 });
+  b.add(silver, new THREE.TorusGeometry(0.045, 0.005, 8, 28).translate(1.3, sy, 0.572));
+  b.add(chrome, limb([1.3, sy, 0.56], [1.25, sy, 0.68], 0.011));
+  b.add(dark, new THREE.SphereGeometry(1, 18, 12).scale(0.03, 0.028, 0.038).translate(1.245, sy, 0.7));
+
+  // Cột A, viền kính, trần và tấm che nắng.
+  for (const s of [-1, 1]) {
+    const foot = [bx, s * by, bz], top = [hx, s * hy, hz];
+    b.add(light, limb(foot, top, tall ? 0.017 : 0.034));
+    b.add(light, limb(top, [-0.2, s * (tall ? 0.42 : hy), hz + 0.02], tall ? 0.018 : 0.035));
+    // Bậu cửa sổ, ốp cửa, tay nắm.
+    const sill = tall ? [0.75, s * 0.66, 0.93] : [0.2, s * 0.8, 0.95];
+    b.add(dark, limb([bx - 0.02, s * by, bz - 0.005], sill, 0.02));
+    if (!tall) {
+      b.add(upper, new THREE.BoxGeometry(2.2, 0.09, 0.2).translate(0.85, s * 0.84, 0.83));
+      b.add(lower, new THREE.BoxGeometry(2.2, 0.1, 0.4).translate(0.85, s * 0.85, 0.55));
+      b.add(silver, limb([1.2, s * 0.785, 0.84], [1.36, s * 0.785, 0.85], 0.012));
+      b.add(dark, limb([0.7, s * 0.82, 0.94], [0.64, s * hy, hz], 0.04));
+    }
+    b.add(light, new THREE.BoxGeometry(tall ? 0.17 : 0.15, tall ? 0.26 : 0.4, 0.014).rotateY(-0.16).translate(hx - 0.1, s * (tall ? 0.155 : 0.3), hz - 0.012));
+  }
+  b.add(light, quad([hx, hy + 0.02, hz], [hx, -hy - 0.02, hz], [-0.3, -0.7, hz + 0.03], [-0.3, 0.7, hz + 0.03]));
+  b.add(dark, limb([hx + 0.01, hy, hz - 0.004], [hx + 0.01, -hy, hz - 0.004], 0.012));
+  // Gạt mưa nằm sát chân kính.
+  for (const y of [0.45, -0.15]) b.add(dark, limb([bx + 0.1, y * by * 1.2, bz + 0.012], [bx + 0.06, (y - 0.55) * by * 1.2, bz + 0.022], 0.006));
+
+  // Đồng hồ và vòm che.
+  const [cx, cy, cz] = S.cluster, [cw, ch] = S.dial;
+  b.add(upper, cowl(cy, cw / 2 + 0.03, S.cowl[0], S.cowl[1], cx + 0.2, cx - 0.045));
+  b.box(glossy, cx + 0.004, cy - cw / 2 - 0.012, cz - ch / 2 - 0.02, cx + 0.05, cy + cw / 2 + 0.012, cz + ch / 2 + 0.004);
+  const dials = gauges(truck);
+  const face = quad([cx - 0.012, cy + cw / 2, cz - ch / 2], [cx - 0.012, cy - cw / 2, cz - ch / 2], [cx, cy - cw / 2, cz + ch / 2], [cx, cy + cw / 2, cz + ch / 2]);
+  root.add(new THREE.Mesh(face, dials.material));
+
+  if (!truck) b.add(paint(color), bonnet, { at: [tall ? 0.02 : 0, 0, tall ? -0.03 : 0] });
   root.add(b.build({ shadow: false, receive: false }));
 
-  const dials = gauges(false);
-  const screen = new THREE.Mesh(quad([1.6, 0.49, 0.897], [1.6, 0.23, 0.897], [1.625, 0.23, 0.999], [1.625, 0.49, 0.999]), dials.material);
-  root.add(screen);
-  const [tilt, wheel] = steeringWheel(0.185);
-  tilt.position.set(1.4, 0.36, 0.775);
+  const [tilt, wheel] = steeringWheel(S.radius);
+  tilt.position.set(...S.wheel);
+  const lean = tall ? 0.6 : 0.42, upright = Math.sqrt(1 - lean * lean);
   // Trục vô lăng nghiêng về phía ngực người lái.
-  tilt.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, -1, 0), new THREE.Vector3(0.42, 0, 0.907), new THREE.Vector3(-0.907, 0, 0.42)));
+  tilt.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, -1, 0), new THREE.Vector3(lean, 0, upright), new THREE.Vector3(-upright, 0, lean)));
   root.add(tilt);
-  const center = mirrorPlane(0.25, 0.062);
-  center.position.set(1.398, 0, 1.315);
-  center.rotation.z = -0.32;
-  center.add(new Batch().box(dark, 0.004, -0.14, -0.042, 0.05, 0.14, 0.042, { round: 0.02 }).build({ shadow: false }));
-  const sides = [1, -1].map((s) => {
-    const m = mirrorPlane(0.2, 0.125);
-    m.position.set(1.7, s * 0.95, 0.99);
-    m.rotation.z = s * -0.28;
-    root.add(m);
-    return { mesh: m, at: [1.75, s * 0.95, 1.02], yaw: s * -0.16, fov: 17, aspect: 1.6 };
-  });
-  root.add(center);
-  return { root, wheel, dials, eye: [0.72, 0.36, 1.19], look: -0.1, glance: -0.13, turns: 9, mirrors: [{ mesh: center, at: [0.3, 0, 1.25], yaw: 0, fov: 14, aspect: 4 }, ...sides] };
+
+  // Gương quay mặt về phía mắt người lái.
+  const toward = (x, y) => Math.atan2(y - S.eye[1], x - S.eye[0]);
+  const mirrors = [];
+  if (!truck) {
+    const [mx, my, mz] = S.center, [mw, mh] = S.face, mesh = mirrorPlane(mw, mh);
+    mesh.position.set(mx, my, mz);
+    mesh.rotation.z = toward(mx, my) * 0.8;
+    mesh.add(new Batch()
+      .box(dark, 0.004, -mw / 2 - 0.012, -mh / 2 - 0.012, 0.05, mw / 2 + 0.012, mh / 2 + 0.012, { round: 0.022 })
+      .add(dark, limb([0.05, 0, 0.02], [0.12, 0, mh / 2 + 0.08], 0.012))
+      .build({ shadow: false, receive: false }));
+    root.add(mesh);
+    mirrors.push({ name: 'center', mesh, at: [0.6, 0, 1.24], yaw: 0, fov: 15, aspect: mw / mh, frame: true });
+  }
+  for (const s of [1, -1]) {
+    // Gương xe tải cao nên đặt gần mắt hơn, cho khỏi vướng cột kính.
+    const [mx, my, mz] = truck ? [1.33, 0.285, 1.25] : S.outer;
+    const [mw, mh] = truck ? [0.17, 0.28] : S.glass;
+    const mesh = doorMirror(s, mw, mh, truck ? dark : paint(color), s > 0 ? lamp.left : lamp.right);
+    const y = s * my;
+    mesh.position.set(mx, y, mz);
+    mesh.rotation.z = toward(mx, y) * 0.75;
+    root.add(mesh);
+    mirrors.push(truck
+      ? { name: s > 0 ? 'left' : 'right', mesh, at: [1.8, s * 1.55, 1.2], yaw: s * -0.06, fov: 34, aspect: mw / mh }
+      : { name: s > 0 ? 'left' : 'right', mesh, at: [1.75, s * 0.98, 1.0], yaw: s * -0.13, pitch: -0.05, fov: 21, aspect: mw / mh });
+  }
+  return { root, wheel, tilt, radius: S.radius, screen: [[sx, sy + wide, sz + high], [sx, sy - wide, sz - high]], dials, eye: S.eye, look: S.look, glance: S.glance, turns: tall ? 4.71 : 9, mirrors, tall };
+}
+
+/** Khung kính sau và tựa đầu ghế, chỉ hiện trong gương giữa. */
+export function rearFrame() {
+  const b = new Batch(), dark = soft(0x1c1e20), seat = soft(0xa89a82);
+  for (const s of [-1, 1]) {
+    b.add(dark, limb([-0.62, s * 0.5, 1.0], [0.1, s * 0.46, 1.4], 0.05));
+    b.add(seat, new THREE.SphereGeometry(1, 16, 12).scale(0.06, 0.13, 0.085).translate(-0.35, s * 0.33, 1.1));
+  }
+  b.box(dark, -0.75, -0.7, 0.86, -0.2, 0.7, 0.975, { round: 0.03 });
+  b.box(dark, -0.05, -0.6, 1.37, 0.2, 0.6, 1.45);
+  return b.build({ shadow: false, receive: false });
+}
+
+export const carCabin = (color, lamp, tall) => interior(tall ? 'tall' : 'wide', 'car', color, lamp);
+
+/** Máy dọc dùng chung khoang thu hẹp, đặt lên cao độ ghế xe tải. */
+export function tallTruckCabin(lamp) {
+  const c = interior('tall', 'truck', 0, lamp), move = [3.1, 0, 1.2], shifted = new THREE.Group();
+  c.root.position.set(...move);
+  shifted.add(c.root);
+  const add = (p) => p.map((v, i) => v + move[i]);
+  return { ...c, root: shifted, eye: add(c.eye), mirrors: c.mirrors.map((m) => ({ ...m, at: add(m.at) })) };
 }
 
 /** Khoang xe tải. */
@@ -482,7 +642,7 @@ export function truckCabin() {
     m.position.set(4.97, s * 1.5, 2.5);
     m.rotation.z = s * -0.2;
     root.add(m);
-    return { mesh: m, at: [4.9, s * 1.55, 2.5], yaw: s * -0.07, fov: 32, aspect: 0.42 };
+    return { name: s > 0 ? 'left' : 'right', mesh: m, at: [4.9, s * 1.55, 2.5], yaw: s * -0.07, fov: 32, aspect: 0.42 };
   });
   return { root, wheel, dials, eye: [3.86, 0.5, 2.52], look: -0.2, glance: -0.04, turns: 12, mirrors };
 }

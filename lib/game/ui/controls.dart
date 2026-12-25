@@ -69,12 +69,16 @@ class SteeringWheel extends StatefulWidget {
     required this.input,
     required this.size,
     required this.repaint,
+    this.painted = true,
   });
 
   final Car car;
   final DriverInput input;
   final double size;
   final Listenable repaint;
+
+  /// Tắt khi khoang lái đã vẽ vô lăng, chỉ còn vùng chạm nằm đè lên.
+  final bool painted;
 
   @override
   State<SteeringWheel> createState() => _SteeringWheelState();
@@ -105,6 +109,7 @@ class _SteeringWheelState extends State<SteeringWheel> {
   Widget build(BuildContext context) => Semantics(
     label: 'Vô lăng',
     child: Listener(
+      behavior: HitTestBehavior.opaque,
       onPointerDown: (e) {
         widget.input.wheelHeld = true;
         _last = _angle(e.localPosition);
@@ -114,7 +119,9 @@ class _SteeringWheelState extends State<SteeringWheel> {
       onPointerCancel: (_) => _release(),
       child: CustomPaint(
         size: Size.square(widget.size),
-        painter: _WheelPainter(widget.car, widget.repaint),
+        painter: widget.painted
+            ? _WheelPainter(widget.car, widget.repaint)
+            : null,
       ),
     ),
   );
@@ -245,6 +252,7 @@ class PanelButton extends StatelessWidget {
     required this.onPressed,
     this.active = false,
     this.activeColor = const Color(0xFF2FA35C),
+    this.size = const Size.square(48),
   });
 
   final IconData icon;
@@ -252,6 +260,7 @@ class PanelButton extends StatelessWidget {
   final VoidCallback? onPressed;
   final bool active;
   final Color activeColor;
+  final Size size;
 
   @override
   Widget build(BuildContext context) => IconButton(
@@ -260,7 +269,10 @@ class PanelButton extends StatelessWidget {
     onPressed: onPressed,
     icon: Icon(icon),
     style: IconButton.styleFrom(
-      fixedSize: const Size.square(48),
+      fixedSize: size,
+      minimumSize: size,
+      padding: EdgeInsets.zero,
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
       foregroundColor: Colors.white,
       disabledForegroundColor: Colors.white38,
       backgroundColor: active ? activeColor : const Color(0xE61B1E22),

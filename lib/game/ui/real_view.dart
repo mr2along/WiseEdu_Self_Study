@@ -5,7 +5,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import 'package:webview_flutter_android/webview_flutter_android.dart';
 
+import '../cabin_view.dart';
 import '../live_state.dart';
+import '../mirrors.dart';
 import '../session.dart';
 import '../world_recorder.dart';
 
@@ -21,6 +23,10 @@ class RealView extends StatefulWidget {
     required this.view,
     required this.sound,
     required this.paused,
+    required this.mirrors,
+    required this.hybrid,
+    required this.onCabin,
+    required this.onStats,
     required this.onShown,
     required this.onFailed,
   });
@@ -34,6 +40,16 @@ class RealView extends StatefulWidget {
   final String view;
   final bool sound;
   final bool paused;
+  final Mirrors mirrors;
+
+  /// Ghép WebView thẳng vào cửa sổ thay vì chép qua một lớp ảnh.
+  final bool hybrid;
+
+  /// Chỗ vô lăng và màn hình giữa trên khung nhìn từ ghế lái.
+  final ValueChanged<CabinLayout> onCabin;
+
+  /// Số đo tốc độ, khoảng hai giây một lần.
+  final ValueChanged<String> onStats;
   final VoidCallback onShown;
 
   /// Máy không dựng được, hoặc dựng quá chậm.
@@ -102,7 +118,29 @@ class _RealViewState extends State<RealView> {
       case 'slow':
         _fail(RealViewFailure.slow);
       default:
-        if (message.startsWith('error')) _fail(RealViewFailure.broken);
+        if (message.startsWith('error')) {
+          widget.onStats(message);
+          _fail(RealViewFailure.broken);
+        } else if (message.startsWith('cabin ')) {
+          final v = [
+            for (final n in message.split(' ').skip(1)) double.tryParse(n) ?? 0,
+          ];
+          if (v.length != 7) return;
+          widget.onCabin(
+            CabinLayout(
+              wheel: Offset(v[0], v[1]),
+              radius: v[2],
+              screen: Rect.fromLTRB(v[3], v[4], v[5], v[6]),
+            ),
+          );
+        } else if (message.startsWith('stats ')) {
+          final v = message.split(' ');
+          if (v.length < 5) return;
+          widget.onStats(
+            '${v[1]} khung/giây, mức hình ${v[3]}/4, '
+            'xử lý ${v[2]} ms, ${v.skip(4).join(' ')}',
+          );
+        }
     }
   }
 
@@ -123,7 +161,7 @@ class _RealViewState extends State<RealView> {
     if (!_ready) return;
     _run(
       'Real.view("${widget.view}");Real.pause(${widget.paused});'
-      'Real.sound(${widget.sound})',
+      'Real.sound(${widget.sound});Real.mirrors(${widget.mirrors.encode()})',
     );
   }
 
@@ -136,7 +174,8 @@ class _RealViewState extends State<RealView> {
     }
     if (old.view != widget.view ||
         old.sound != widget.sound ||
-        old.paused != widget.paused) {
+        old.paused != widget.paused ||
+        old.mirrors != widget.mirrors) {
       _sendOptions();
     }
   }
@@ -151,6 +190,17 @@ class _RealViewState extends State<RealView> {
   }
 
   @override
-  Widget build(BuildContext context) =>
-      IgnorePointer(child: WebViewWidget(controller: _web));
+  Widget build(BuildContext context) {
+    final platform = _web.platform;
+    return IgnorePointer(
+      child: platform is AndroidWebViewController
+          ? WebViewWidget.fromPlatformCreationParams(
+              params: AndroidWebViewWidgetCreationParams(
+                controller: platform,
+                displayWithHybridComposition: widget.hybrid,
+              ),
+            )
+          : WebViewWidget(controller: _web),
+    );
+  }
 }

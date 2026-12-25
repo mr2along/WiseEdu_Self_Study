@@ -1,6 +1,7 @@
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'car.dart';
+import 'mirrors.dart';
 
 /// Lựa chọn và thành tích của phần lái xe, lưu trên máy.
 class GameStore {
@@ -17,7 +18,11 @@ class GameStore {
   static const _kHaulTrips = 'game_haul_trips';
   static const _kHaulCity = 'game_haul_city';
   static const _kSound = 'game_sound';
-  static const _kRealistic = 'game_realistic';
+  // Khóa cũ `game_realistic` bị bản 1.2.0 tắt oan trên máy đủ sức, nên bỏ.
+  static const _kRealistic = 'game_realistic_2';
+  static const _kHybrid = 'game_real_hybrid';
+  static const _kReport = 'game_real_report';
+  static const _kMirrors = 'game_mirrors';
 
   final SharedPreferences _prefs;
 
@@ -33,6 +38,19 @@ class GameStore {
   /// Dựng cảnh chân thật, hay dùng bản vẽ nhẹ cho máy yếu.
   bool get realistic => _prefs.getBool(_kRealistic) ?? true;
   set realistic(bool value) => _prefs.setBool(_kRealistic, value);
+
+  /// Cách ghép WebView vào màn hình. Máy nào chậm với cách này thì thử cách kia.
+  bool get realHybrid => _prefs.getBool(_kHybrid) ?? true;
+  set realHybrid(bool value) => _prefs.setBool(_kHybrid, value);
+
+  /// Số đo của lần dựng cảnh chân thật gần nhất, để biết vì sao máy chậm.
+  String? get realReport => _prefs.getString(_kReport);
+  set realReport(String? value) => value == null
+      ? _prefs.remove(_kReport)
+      : _prefs.setString(_kReport, value);
+
+  Mirrors get mirrors => Mirrors.decode(_prefs.getString(_kMirrors));
+  set mirrors(Mirrors value) => _prefs.setString(_kMirrors, value.encode());
 
   /// Điểm cao nhất của lần thi đạt, null nếu chưa đạt lần nào.
   int? get courseBest => _prefs.getInt(_kBest);

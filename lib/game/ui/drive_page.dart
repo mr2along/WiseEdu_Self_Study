@@ -14,16 +14,21 @@ import '../game_store.dart';
 import '../geometry.dart';
 import '../course.dart';
 import '../haul_session.dart';
+import '../mirrors.dart';
 import '../scene.dart';
 import '../session.dart';
 import '../truck.dart';
 import 'controls.dart';
 import 'drive_result_page.dart';
+import 'mirror_panel.dart';
 import 'real_view.dart';
 
 enum _View { chase, top, driver }
 
-/// Màn hình lái: khung nhìn 3D ở trên, bản đồ và bộ điều khiển ở dưới.
+/// Màn hình lái: khung nhìn phủ kín, bộ điều khiển và bảng điểm nằm đè lên.
+///
+/// Ngồi trong xe trên máy dọc thì vô lăng, đồng hồ và màn hình giữa của khoang
+/// lái là bộ điều khiển, nên không có bảng nào che kính.
 class DrivePage extends StatefulWidget {
   const DrivePage({super.key, required this.create, required this.store});
 
@@ -46,13 +51,22 @@ class _DrivePageState extends State<DrivePage>
   final _input = DriverInput();
   final _speech = SpeechService();
   final _focus = FocusNode();
+  final _cabin = CabinView();
   // Giữ nguyên WebView khi xoay máy.
-  final _realKey = GlobalKey();
+  GlobalKey _realKey = GlobalKey();
   bool _canSpeak = false;
   late bool _sound = widget.store.sound;
   bool _paused = false;
   bool _leaving = false;
-  late _View _view;
+  _View _view = _View.driver;
+
+  /// Đang chỉnh gương, xe đứng yên.
+  bool _adjusting = false;
+  late Mirrors _mirrors = widget.store.mirrors;
+
+  /// Chỗ vô lăng và màn hình giữa do khung nhìn chân thật báo về.
+  CabinLayout? _realCabin;
+  String? _report;
 
   /// Đang dùng khung nhìn chân thật thay cho bản vẽ nhẹ.
   late bool _real = widget.store.realistic && RealView.supported;
@@ -73,8 +87,9 @@ class _DrivePageState extends State<DrivePage>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _begin();
-    // Xe tải mặc định ngồi trong cabin.
-    _view = _session is HaulSession ? _View.driver : _View.chase;
+    unawaited(
+      SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky),
+    );
     _ticker.start();
     unawaited(WakelockPlus.enable().catchError((_) {}));
     unawaited(_prepareSpeech());
@@ -106,7 +121,10 @@ class _DrivePageState extends State<DrivePage>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
+    if (_report case final report?) widget.store.realReport = report;
     _ticker.dispose();
+    _cabin.dispose();
     _frame.dispose();
     _hud.dispose();
     _focus.dispose();
@@ -118,6 +136,11 @@ class _DrivePageState extends State<DrivePage>
   void _tick(Duration now) {
     final dt = min(0.1, (now - _last).inMicroseconds / 1e6);
     _last = now;
+    if (_adjusting) {
+      // Vẽ tiếp để thấy gương đang xoay.
+      _frame.value++;
+      return;
+    }
     if (_paused || _leaving || _loading) return;
     _pending += dt;
     while (_pending >= _step) {
@@ -177,17 +200,49 @@ class _DrivePageState extends State<DrivePage>
   }
 
   void _onRealFailed(RealViewFailure failure) {
-    final slow = failure == RealViewFailure.slow;
-    // Máy yếu thì lần sau vào thẳng đồ họa nhẹ, người chơi vẫn bật lại được.
-    if (slow) widget.store.realistic = false;
-    setState(() => _real = false);
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          slow ? 'Máy dựng hình chậm nên đã chuyển sang đồ họa nhẹ.' : 'Máy này chưa dựng được đồ họa chân thật, đã chuyển sang bản nhẹ.',
-        ),
-      ),
-    );
+    final store = widget.store;
+    final String text;
+    if (failure == RealViewFailure.slow && store.realHybrid) {
+      // Có máy chỉ chậm vì cách ghép WebView, nên thử cách còn lại trước.
+      store.realHybrid = false;
+      text = 'Hình đang chậm, app thử cách dựng khác.';
+      setState(() {
+        _realKey = GlobalKey();
+        _realShown = false;
+        _realCabin = null;
+      });
+    } else {
+      final slow = failure == RealViewFailure.slow;
+      // Máy yếu thì lần sau vào thẳng đồ họa nhẹ, người chơi vẫn bật lại được.
+      if (slow) store.realistic = false;
+      store.realReport =
+          '${slow ? 'dựng chậm' : 'không dựng được'}, ${_report ?? 'chưa có số đo'}';
+      _report = null;
+      text = slow
+          ? 'Máy dựng hình chậm nên đã chuyển sang đồ họa nhẹ.'
+          : 'Máy này chưa dựng được đồ họa chân thật, đã chuyển sang bản nhẹ.';
+      setState(() => _real = false);
+    }
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  void _setMirrors(Mirrors value) => setState(() => _mirrors = value);
+
+  void _startAdjusting() {
+    _input.release();
+    setState(() => _adjusting = true);
+  }
+
+  void _stopAdjusting() {
+    widget.store.mirrors = _mirrors;
+    setState(() => _adjusting = false);
+    _focus.requestFocus();
+  }
+
+  void _toggleSound() {
+    setState(() => _sound = !_sound);
+    widget.store.sound = _sound;
+    if (!_sound && _canSpeak) unawaited(_speech.stop());
   }
 
   Future<void> _pause() async {
@@ -198,7 +253,28 @@ class _DrivePageState extends State<DrivePage>
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Tạm dừng'),
-        content: Text('${_session.name}: còn ${_session.score} điểm.'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 8,
+          children: [
+            Text('${_session.name}: còn ${_session.score} điểm.'),
+            StatefulBuilder(
+              builder: (context, update) => SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Âm thanh'),
+                value: _sound,
+                onChanged: (_) => update(_toggleSound),
+              ),
+            ),
+            if (_real && _report != null)
+              Text(
+                'Hình: $_report',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+          ],
+        ),
+        scrollable: true,
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, 'exit'),
@@ -248,7 +324,7 @@ class _DrivePageState extends State<DrivePage>
   }
 
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
-    if (_paused || _leaving) return KeyEventResult.ignored;
+    if (_paused || _leaving || _adjusting) return KeyEventResult.ignored;
     if (_input.onKey(event)) return KeyEventResult.handled;
     if (event is! KeyDownEvent) return KeyEventResult.ignored;
     final key = event.logicalKey;
@@ -282,7 +358,7 @@ class _DrivePageState extends State<DrivePage>
           zoom: 1.3,
         );
       case _View.driver:
-        return CabinView.eye(truck, size);
+        return CabinView.eye(_session, size);
     }
   }
 
@@ -307,6 +383,8 @@ class _DrivePageState extends State<DrivePage>
   Camera _camera(Size size) {
     final car = _car;
     if (car is Truck) return _truckCamera(car, size);
+    // Máy dọc hẹp ngang nên lùi ống kính để thấy cả hai bên xe.
+    final wider = size.height > size.width ? 0.72 : 1.0;
     final ground = _session is CourseSession ? Course.height(car.center) : 0.0;
     switch (_view) {
       case _View.chase:
@@ -317,6 +395,7 @@ class _DrivePageState extends State<DrivePage>
           z: ground + 3.4,
           yaw: _cameraYaw,
           pitch: 0.3 - car.grade * 0.5,
+          zoom: wider,
         );
       case _View.top:
         // Lùi máy quay một chút vì góc nhìn không thẳng đứng hoàn toàn.
@@ -327,18 +406,10 @@ class _DrivePageState extends State<DrivePage>
           z: ground + 15,
           yaw: car.heading,
           pitch: 1.47,
-          zoom: 1.35,
+          zoom: 1.35 * wider,
         );
       case _View.driver:
-        final at = car.local(1.1, 0.36);
-        return Camera(
-          x: at.dx,
-          y: at.dy,
-          z: ground + 1.42,
-          yaw: car.heading,
-          pitch: 0.12 - car.grade * 0.9,
-          zoom: 0.85,
-        );
+        return CabinView.eye(_session, size);
     }
   }
 
@@ -355,79 +426,129 @@ class _DrivePageState extends State<DrivePage>
         autofocus: true,
         onKeyEvent: _onKey,
         child: LayoutBuilder(
-          builder: (context, box) {
-            final wide = box.maxWidth > box.maxHeight;
-            final view = _real ? _realView() : _lightView();
-            final map = RepaintBoundary(
-              child: CustomPaint(
-                size: Size.infinite,
-                painter: _MapPainter(this),
-              ),
-            );
-            if (wide) {
-              return Stack(
-                fit: StackFit.expand,
-                children: [
-                  view,
-                  Align(
-                    alignment: Alignment.topCenter,
-                    child: SafeArea(
-                      child: Padding(
-                        padding: const EdgeInsets.only(top: 8),
-                        child: SizedBox(
-                          width: 150,
-                          height: 100,
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(12),
-                            child: map,
-                          ),
-                        ),
+          builder: (context, box) => Stack(
+            fit: StackFit.expand,
+            children: [
+              _real ? _realView() : _lightView(),
+              if (box.maxWidth > box.maxHeight)
+                ..._wide(box.biggest)
+              else
+                ..._tall(box.biggest),
+              if (_adjusting)
+                Align(
+                  alignment: Alignment.bottomCenter,
+                  child: SafeArea(
+                    minimum: const EdgeInsets.all(12),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: MirrorPanel(
+                        mirrors: _mirrors,
+                        choices: [
+                          for (final m in Mirror.values)
+                            // Xe tải không có gương trong.
+                            if (m != Mirror.center || _car is! Truck) m,
+                        ],
+                        onChanged: _setMirrors,
+                        onDone: _stopAdjusting,
                       ),
                     ),
                   ),
-                  SafeArea(child: _overlay(box.maxWidth * 0.36)),
-                  Align(
-                    alignment: Alignment.bottomCenter,
-                    child: SafeArea(child: _controls(box.maxWidth)),
-                  ),
-                ],
-              );
-            }
-            return Column(
-              children: [
-                Expanded(
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      view,
-                      SafeArea(
-                        bottom: false,
-                        child: _overlay(box.maxWidth - 76),
-                      ),
-                    ],
-                  ),
                 ),
-                SizedBox(
-                  height: max(300, box.maxHeight * 0.42),
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      map,
-                      Align(
-                        alignment: Alignment.bottomCenter,
-                        child: SafeArea(
-                          top: false,
-                          child: _controls(box.maxWidth),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            );
-          },
+            ],
+          ),
         ),
       ),
+    ),
+  );
+
+  List<Widget> _wide(Size size) => [
+    Align(
+      alignment: Alignment.topCenter,
+      child: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: SizedBox(width: 150, height: 100, child: _map()),
+        ),
+      ),
+    ),
+    SafeArea(child: _overlay(size.width * 0.34)),
+    if (!_adjusting)
+      Align(
+        alignment: Alignment.bottomCenter,
+        child: SafeArea(child: _controls(size.width)),
+      ),
+  ];
+
+  /// Máy dọc: vô lăng bên trái, một cột nút hẹp bên phải, còn lại là cảnh.
+  List<Widget> _tall(Size size) {
+    final inside = _view == _View.driver;
+    final cabin = (_real ? _realCabin : null) ?? CabinLayout.of(size);
+    const gap = 10.0;
+    final left = cabin.wheel.dx + cabin.radius * 1.12;
+    return [
+      if (inside) Positioned.fromRect(rect: cabin.screen, child: _map(6)),
+      SafeArea(bottom: false, child: _overlay(size.width - 76, map: !inside)),
+      if (!_adjusting) ...[
+        Positioned.fromRect(
+          rect: Rect.fromCircle(
+            center: cabin.wheel,
+            radius: cabin.radius * (inside ? 1.12 : 0.9),
+          ),
+          child: SteeringWheel(
+            car: _car,
+            input: _input,
+            size: cabin.radius * 2 * (inside ? 1.12 : 0.9),
+            repaint: _frame,
+            painted: !inside,
+          ),
+        ),
+        Positioned(
+          left: left,
+          right: 0,
+          top: inside ? cabin.screen.bottom : size.height * 0.45,
+          bottom: 0,
+          child: SafeArea(
+            top: false,
+            left: false,
+            minimum: const EdgeInsets.fromLTRB(gap, gap, gap, gap),
+            child: ListenableBuilder(
+              listenable: _hud,
+              builder: (context, _) => FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.bottomRight,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  spacing: 8,
+                  children: [
+                    if (!inside || _car.stalled)
+                      SizedBox(
+                        width: 148,
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerRight,
+                          child: _Dashboard(car: _car),
+                        ),
+                      ),
+                    if (!_car.belt) _belt(),
+                    if (_car case final Truck truck) _cruise(truck),
+                    _signals(const Size(44, 48)),
+                    _car.isManual ? _gears() : _lever(),
+                    _pedals(67, 112),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    ];
+  }
+
+  Widget _map([double radius = 12]) => ClipRRect(
+    borderRadius: BorderRadius.circular(radius),
+    child: RepaintBoundary(
+      child: CustomPaint(size: Size.infinite, painter: _MapPainter(this)),
     ),
   );
 
@@ -440,6 +561,10 @@ class _DrivePageState extends State<DrivePage>
     children: [
       RealView(
         key: _realKey,
+        mirrors: _mirrors,
+        hybrid: widget.store.realHybrid,
+        onCabin: (v) => setState(() => _realCabin = v),
+        onStats: (v) => _report = v,
         session: _session,
         frame: _frame,
         view: _view.name,
@@ -468,7 +593,7 @@ class _DrivePageState extends State<DrivePage>
     ],
   );
 
-  Widget _overlay(double bannerWidth) => Padding(
+  Widget _overlay(double bannerWidth, {bool map = false}) => Padding(
     padding: const EdgeInsets.all(8),
     child: Stack(
       children: [
@@ -491,30 +616,32 @@ class _DrivePageState extends State<DrivePage>
           alignment: Alignment.topRight,
           child: Column(
             mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.end,
             spacing: 6,
             children: [
               PanelButton(
                 icon: Icons.pause,
                 tooltip: 'Tạm dừng',
-                onPressed: _pause,
+                onPressed: _adjusting ? null : _pause,
               ),
               PanelButton(
                 icon: Icons.videocam_outlined,
                 tooltip: 'Đổi góc nhìn',
-                onPressed: () => setState(
-                  () => _view =
-                      _View.values[(_view.index + 1) % _View.values.length],
+                onPressed: _adjusting
+                    ? null
+                    : () => setState(
+                        () => _view = _View
+                            .values[(_view.index + 1) % _View.values.length],
+                      ),
+              ),
+              if (_view == _View.driver)
+                PanelButton(
+                  icon: Icons.flip_outlined,
+                  tooltip: 'Chỉnh gương',
+                  active: _adjusting,
+                  onPressed: _adjusting ? _stopAdjusting : _startAdjusting,
                 ),
-              ),
-              PanelButton(
-                icon: _sound ? Icons.volume_up : Icons.volume_off,
-                tooltip: _sound ? 'Tắt âm thanh' : 'Bật âm thanh',
-                onPressed: () => setState(() {
-                  _sound = !_sound;
-                  widget.store.sound = _sound;
-                  if (!_sound && _canSpeak) unawaited(_speech.stop());
-                }),
-              ),
+              if (map) SizedBox.square(dimension: 104, child: _map()),
             ],
           ),
         ),
@@ -525,6 +652,8 @@ class _DrivePageState extends State<DrivePage>
   Widget _controls(double width) {
     final wheel = min(168.0, width * 0.4);
     final pedal = min(64.0, width * 0.155);
+    // Trong khoang lái đã có đồng hồ trên táp lô.
+    final gauges = _view != _View.driver || _car.stalled;
     return Padding(
       padding: const EdgeInsets.all(10),
       child: ListenableBuilder(
@@ -539,34 +668,7 @@ class _DrivePageState extends State<DrivePage>
                 mainAxisSize: MainAxisSize.min,
                 spacing: 8,
                 children: [
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    spacing: 6,
-                    children: [
-                      PanelButton(
-                        icon: Icons.arrow_back,
-                        tooltip: 'Xi nhan trái',
-                        active: _car.signal == Signal.left,
-                        onPressed: () => _signal(Signal.left),
-                      ),
-                      PanelButton(
-                        icon: Icons.warning_amber_rounded,
-                        tooltip: 'Đèn khẩn cấp',
-                        active: _car.hazard,
-                        activeColor: const Color(0xFFD63A2C),
-                        onPressed: () {
-                          _car.hazard = !_car.hazard;
-                          _hud.value++;
-                        },
-                      ),
-                      PanelButton(
-                        icon: Icons.arrow_forward,
-                        tooltip: 'Xi nhan phải',
-                        active: _car.signal == Signal.right,
-                        onPressed: () => _signal(Signal.right),
-                      ),
-                    ],
-                  ),
+                  _signals(),
                   SteeringWheel(
                     car: _car,
                     input: _input,
@@ -583,56 +685,20 @@ class _DrivePageState extends State<DrivePage>
                 crossAxisAlignment: CrossAxisAlignment.end,
                 spacing: 8,
                 children: [
-                  if (!_car.belt)
-                    FilledButton.icon(
-                      onPressed: () {
-                        _car.belt = true;
-                        _hud.value++;
-                      },
-                      style: FilledButton.styleFrom(
-                        backgroundColor: const Color(0xFFF2C230),
-                        foregroundColor: const Color(0xFF15181B),
-                      ),
-                      icon: const Icon(Icons.airline_seat_recline_normal),
-                      label: const Text('Thắt dây'),
-                    ),
+                  if (!_car.belt) _belt(),
                   if (_car case final Truck truck)
                     Row(
                       mainAxisSize: MainAxisSize.min,
                       spacing: 6,
                       children: [
-                        PanelButton(
-                          icon: Icons.speed,
-                          tooltip: 'Giữ tốc độ',
-                          active: truck.cruise != null,
-                          onPressed: () => _toggleCruise(truck),
-                        ),
-                        _Dashboard(car: _car),
+                        _cruise(truck),
+                        if (gauges) _Dashboard(car: _car),
                       ],
                     )
-                  else
+                  else if (gauges)
                     _Dashboard(car: _car),
                   _gears(),
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    spacing: 8,
-                    children: [
-                      Pedal(
-                        label: 'Phanh',
-                        color: const Color(0xFFD63A2C),
-                        width: pedal,
-                        height: 88,
-                        onChanged: (v) => _input.brake = v,
-                      ),
-                      Pedal(
-                        label: 'Ga',
-                        color: const Color(0xFF2FA35C),
-                        width: pedal,
-                        height: 88,
-                        onChanged: (v) => _input.gas = v,
-                      ),
-                    ],
-                  ),
+                  _pedals(pedal, 88),
                 ],
               ),
             ),
@@ -645,6 +711,123 @@ class _DrivePageState extends State<DrivePage>
   /// Thu nhỏ cụm nút khi máy hẹp hoặc người dùng để chữ to.
   static Widget _fit(Alignment alignment, Widget child) => Flexible(
     child: FittedBox(fit: BoxFit.scaleDown, alignment: alignment, child: child),
+  );
+
+  Widget _signals([Size size = const Size.square(48)]) => Row(
+    mainAxisSize: MainAxisSize.min,
+    spacing: 6,
+    children: [
+      PanelButton(
+        icon: Icons.arrow_back,
+        tooltip: 'Xi nhan trái',
+        size: size,
+        active: _car.signal == Signal.left,
+        onPressed: () => _signal(Signal.left),
+      ),
+      PanelButton(
+        icon: Icons.warning_amber_rounded,
+        tooltip: 'Đèn khẩn cấp',
+        size: size,
+        active: _car.hazard,
+        activeColor: const Color(0xFFD63A2C),
+        onPressed: () {
+          _car.hazard = !_car.hazard;
+          _hud.value++;
+        },
+      ),
+      PanelButton(
+        icon: Icons.arrow_forward,
+        tooltip: 'Xi nhan phải',
+        size: size,
+        active: _car.signal == Signal.right,
+        onPressed: () => _signal(Signal.right),
+      ),
+    ],
+  );
+
+  Widget _belt() => FilledButton.icon(
+    onPressed: () {
+      _car.belt = true;
+      _hud.value++;
+    },
+    style: FilledButton.styleFrom(
+      backgroundColor: const Color(0xFFF2C230),
+      foregroundColor: const Color(0xFF15181B),
+    ),
+    icon: const Icon(Icons.airline_seat_recline_normal),
+    label: const Text('Thắt dây'),
+  );
+
+  Widget _cruise(Truck truck) => PanelButton(
+    icon: Icons.speed,
+    tooltip: 'Giữ tốc độ',
+    active: truck.cruise != null,
+    onPressed: () => _toggleCruise(truck),
+  );
+
+  Widget _pedals(double width, double height) => Row(
+    mainAxisSize: MainAxisSize.min,
+    spacing: 8,
+    children: [
+      Pedal(
+        label: 'Phanh',
+        color: const Color(0xFFD63A2C),
+        width: width,
+        height: height,
+        onChanged: (v) => _input.brake = v,
+      ),
+      Pedal(
+        label: 'Ga',
+        color: const Color(0xFF2FA35C),
+        width: width,
+        height: height,
+        onChanged: (v) => _input.gas = v,
+      ),
+    ],
+  );
+
+  /// Cần số tự động gọn cho cột nút hẹp của máy dọc.
+  Widget _lever() => Container(
+    decoration: BoxDecoration(
+      color: const Color(0xE61B1E22),
+      borderRadius: BorderRadius.circular(12),
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (final (gear, text, name) in const [
+          (-1, 'R', 'Số lùi'),
+          (0, 'N', 'Số mo'),
+          (1, 'D', 'Số tiến'),
+        ])
+          Tooltip(
+            message: name,
+            child: TextButton(
+              onPressed: () => _shift(gear),
+              style: TextButton.styleFrom(
+                fixedSize: const Size(48, 48),
+                minimumSize: const Size(48, 48),
+                padding: EdgeInsets.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                backgroundColor: _car.gear == gear
+                    ? const Color(0xFFF2F2EE)
+                    : null,
+                foregroundColor: _car.gear == gear
+                    ? const Color(0xFF15181B)
+                    : Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                textStyle: const TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              child: Text(text),
+            ),
+          ),
+      ],
+    ),
   );
 
   Widget _gears() {
@@ -702,14 +885,14 @@ class _WorldPainter extends CustomPainter {
       ..save()
       ..clipRect(Offset.zero & size);
     final session = state._session, camera = state._camera(size);
-    if (session is HaulSession) {
-      session.paintScene(
-        Scene(canvas, size, camera, fogStart: 90, fogEnd: 330),
-      );
-      if (state._view == _View.driver) CabinView.paint(canvas, size, session);
-    } else {
-      session.paintScene(Scene(canvas, size, camera));
-    }
+    final inside = state._view == _View.driver;
+    session.paintScene(
+      session is HaulSession
+          ? Scene(canvas, size, camera, fogStart: 90, fogEnd: 330)
+          : Scene(canvas, size, camera),
+      cab: inside,
+    );
+    if (inside) state._cabin.paint(canvas, size, session, state._mirrors);
     canvas.restore();
   }
 

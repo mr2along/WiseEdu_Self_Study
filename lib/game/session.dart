@@ -58,7 +58,9 @@ abstract class DriveSession {
   DriveStatus get status;
 
   void step(double dt);
-  void paintScene(Scene scene);
+
+  /// [cab] là nhìn từ ghế lái hoặc qua gương, khi đó không vẽ xe của mình.
+  void paintScene(Scene scene, {bool cab = false});
 
   /// Phần đứng yên của cảnh, dùng cho đồ họa chân thật.
   void paintWorld(Scene scene);

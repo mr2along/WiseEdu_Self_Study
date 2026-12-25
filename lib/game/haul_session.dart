@@ -491,7 +491,8 @@ class HaulSession extends DriveSession {
   }
 
   @override
-  void paintScene(Scene scene) => HaulView.paint(scene, this);
+  void paintScene(Scene scene, {bool cab = false}) =>
+      HaulView.paint(scene, this, cab: cab);
 
   @override
   void paintWorld(Scene scene) => HaulView.paintWorld(scene, this);

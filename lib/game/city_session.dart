@@ -673,7 +673,8 @@ class CitySession extends DriveSession {
   }
 
   @override
-  void paintScene(Scene scene) => CityView.paint(scene, this);
+  void paintScene(Scene scene, {bool cab = false}) =>
+      CityView.paint(scene, this, cab: cab);
 
   @override
   void paintWorld(Scene scene) => CityView.paintWorld(scene);

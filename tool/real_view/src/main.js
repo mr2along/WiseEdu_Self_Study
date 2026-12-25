@@ -2,12 +2,12 @@
 // tính; ở đây chỉ nhận trạng thái rồi vẽ.
 //
 // App gọi: Real.world(json), Real.state(json), Real.view('chase'|'top'|'driver'),
-// Real.sound(bool), Real.pause(bool). Trang báo lại qua RealHost:
-// 'loaded', 'ready', 'shown', 'slow' hoặc 'error: ...'.
+// Real.mirrors({left, center, right}), Real.sound(bool), Real.pause(bool). Trang báo lại qua RealHost:
+// 'loaded', 'ready', 'shown', 'cabin ...' (chỗ vô lăng, màn hình giữa), 'stats khung/giây ms-CPU mức GPU', 'slow', 'error: ...'.
 import * as THREE from 'three';
 import { createSky, environment, HAZE, SUN } from './sky.js';
 import { buildWorld } from './world.js';
-import { bike, carCabin, lorry, sedan, tractor, trailer, truckCabin, walker } from './vehicles.js';
+import { bike, carCabin, lorry, sedan, tractor, tallTruckCabin, trailer, truckCabin, rearFrame, walker } from './vehicles.js';
 import { trafficLight } from './props.js';
 import { Sound } from './sound.js';
 import { std } from './mesh.js';
@@ -68,7 +68,7 @@ class View {
     this.mirrorTurn = 0;
     this.clock = 0;
     this.level = 3;
-    this.stats = { frames: 0, time: 0, settle: 3 };
+    this.stats = { frames: 0, time: 0, work: 0, settle: 3 };
     this.applyQuality();
     window.addEventListener('resize', () => this.resize());
     this.resize();
@@ -91,6 +91,7 @@ class View {
     this.renderer.setSize(w, h);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
+    if (this.own) this.furnish();
   }
 
   world(world) {
@@ -106,18 +107,37 @@ class View {
       this.tow = trailer();
       this.scene.add(this.tow.root);
     }
-    this.cabin = this.truck ? truckCabin() : carCabin(OWN);
+    this.rear = rearFrame();
+    this.rear.visible = false;
+    this.own.root.add(this.rear);
+    this.furnish();
+    this.sound = new Sound(this.truck);
+    this.sound.enable(!!this.wantSound && !this.paused);
+    tell('ready');
+  }
+
+  /** Chọn khoang lái theo chiều máy, dựng lại khi người dùng xoay máy. */
+  furnish() {
+    const tall = window.innerHeight > window.innerWidth;
+    if (this.cabin?.tall === tall) return;
+    if (this.cabin) {
+      this.own.root.remove(this.cabin.root);
+      for (const m of this.cabin.mirrors) m.target.dispose();
+      this.overlay = undefined;
+    }
+    const lamp = this.own.lamp;
+    this.cabin = this.truck ? (tall ? tallTruckCabin(lamp) : truckCabin()) : carCabin(OWN, lamp, tall);
+    this.cabin.tall = tall;
     this.own.root.add(this.cabin.root);
     for (const m of this.cabin.mirrors) {
-      const width = m.aspect > 1 ? 384 : 256;
+      const width = m.aspect > 1 ? 448 : 288;
       m.target = new THREE.WebGLRenderTarget(width, Math.round(width / m.aspect), { type: THREE.HalfFloatType, generateMipmaps: false });
       m.camera = new THREE.PerspectiveCamera(m.fov, m.aspect, 0.3, 500);
       m.camera.up.copy(UP);
       m.mesh.material.map = m.target.texture;
     }
-    this.sound = new Sound(this.truck);
-    this.sound.enable(!!this.wantSound && !this.paused);
-    tell('ready');
+    this.dialClock = 1;
+    this.wheelAt = undefined;
   }
 
   state(state) {
@@ -132,7 +152,7 @@ class View {
 
   /** Nội suy giữa hai trạng thái gần nhất để hình mượt khi nhịp gửi không đều. */
   sample() {
-    const t = performance.now() / 1000 - this.offset - 0.03, s = this.snaps;
+    const t = performance.now() / 1000 - this.offset - 0.05, s = this.snaps;
     let b = s.length - 1;
     while (b > 1 && s[b - 1].t > t) b--;
     const next = s[b], prev = s[Math.max(0, b - 1)], span = next.t - prev.t;
@@ -211,7 +231,7 @@ class View {
       this.cabin.wheel.rotation.z = -steer * this.cabin.turns;
       if ((this.dialClock = (this.dialClock ?? 1) + dt) > 0.08) {
         this.dialClock = 0;
-        this.cabin.dials.draw(speed, c[10], next.gear, c[11] && blinkOn, c[12] && blinkOn);
+        this.cabin.dials.draw(speed, c[10], next.gear, c[11] && blinkOn, c[12] && blinkOn, c[8] > 0.05);
       }
       this.reflect();
     }
@@ -221,7 +241,8 @@ class View {
       blink: c[11] || c[12] ? blinkOn : undefined,
     });
     this.renderer.render(this.scene, this.camera);
-    if (driver) this.insets();
+    if (driver && !this.cabin.tall) this.insets();
+    if (driver) this.reportWheel();
     if (!this.shown) {
       this.shown = true;
       tell('shown');
@@ -319,7 +340,7 @@ class View {
   }
 
   aim(x, y, z, heading, grade, speed, dt) {
-    const camera = this.camera, tall = camera.aspect < 1.1;
+    const camera = this.camera, w = window.innerWidth, h = window.innerHeight, tall = h > w;
     let fov = 55;
     this.follow = this.follow === undefined || dt === 0 ? heading : blend(this.follow, heading, Math.min(1, dt * (this.truck ? 2.4 : 4)));
     if (this.mode === 'driver') {
@@ -327,11 +348,11 @@ class View {
       this.own.root.updateMatrixWorld();
       const m = this.cabin.root.matrixWorld;
       camera.position.copy(eye).applyMatrix4(m);
-      // Khung hẹp thì ngả đầu nhìn vào giữa kính.
-      const target = eye.clone().add(new THREE.Vector3(1, this.cabin.glance * (tall ? 1 : 0.4), this.cabin.look)).applyMatrix4(m);
+      const target = eye.clone().add(new THREE.Vector3(1, this.cabin.glance, this.cabin.look)).applyMatrix4(m);
       camera.up.set(0, 0, 1).transformDirection(m);
       camera.lookAt(target);
-      fov = (tall ? 66 : 54) + Math.min(6, Math.abs(speed) * 0.2);
+      // Máy dọc: bề ngang quyết định tiêu cự, để hai gương luôn nằm trong hình.
+      fov = tall ? THREE.MathUtils.radToDeg(2 * Math.atan(h / 2 / Math.min(w * 1.046, h * 0.5))) : 54 + Math.min(6, Math.abs(speed) * 0.2);
       this.yaw = heading;
     } else if (this.mode === 'top') {
       const mid = this.truck ? -3 : 1.6, height = this.truck ? 34 : 17;
@@ -339,6 +360,7 @@ class View {
       camera.up.set(Math.cos(heading), Math.sin(heading), 0);
       camera.position.set(cx, cy, z + height);
       camera.lookAt(cx, cy, z);
+      fov = tall ? 74 : 55;
       this.yaw = heading;
     } else {
       const far = this.truck ? 17.5 : 5.6, high = this.truck ? 6.2 : 2.35, mid = this.truck ? -2 : 1.2;
@@ -347,13 +369,30 @@ class View {
       camera.up.copy(UP);
       camera.position.set(cx - Math.cos(yaw) * (far + lag), cy - Math.sin(yaw) * (far + lag), z + high - grade * far * 0.6);
       camera.lookAt(cx + Math.cos(yaw) * 7, cy + Math.sin(yaw) * 7, z + (this.truck ? 1.6 : 0.75) + grade * 7);
-      fov = (tall ? 60 : 50) + Math.min(9, Math.abs(speed) * 0.3);
+      fov = (tall ? 78 : 50) + Math.min(9, Math.abs(speed) * 0.3);
       this.yaw = yaw;
     }
-    if (Math.abs(camera.fov - fov) > 0.02) {
+    // Máy dọc có nút lái ở dưới, nên tâm hình dời lên trên.
+    const shift = tall ? h * 0.1 : 0;
+    if (Math.abs(camera.fov - fov) > 0.02 || this.shift !== shift || camera.view?.fullHeight !== h || camera.view?.fullWidth !== w) {
+      this.shift = shift;
       camera.fov = fov;
-      camera.updateProjectionMatrix();
+      camera.setViewOffset(w, h, 0, shift, w, h);
     }
+  }
+
+  /** Báo cho app chỗ vô lăng và màn hình giữa nằm trên màn hình để đặt vùng chạm và bản đồ đúng lên đó. */
+  reportWheel() {
+    const w = window.innerWidth, h = window.innerHeight, tilt = this.cabin.tilt;
+    if (!tilt || this.wheelAt === `${w}x${h}`) return;
+    this.wheelAt = `${w}x${h}`;
+    const at = (p) => p.applyMatrix4(tilt.matrixWorld).project(this.camera);
+    const c = at(new THREE.Vector3()), e = at(new THREE.Vector3(this.cabin.radius, 0, 0));
+    const px = (v) => [((v.x + 1) / 2) * w, ((1 - v.y) / 2) * h];
+    const [x, y] = px(c), [ex, ey] = px(e);
+    // Màn hình giữa táp lô là chỗ app đặt bản đồ.
+    const [a, b] = this.cabin.screen.map((p) => px(new THREE.Vector3(...p).applyMatrix4(this.cabin.wheel.parent.parent.matrixWorld).project(this.camera)));
+    tell(`cabin ${[x, y, Math.hypot(ex - x, ey - y), a[0], a[1], b[0], b[1]].map((v) => v.toFixed(1)).join(' ')}`);
   }
 
   /** Gương nằm ngoài khung nhìn thì hiện thu nhỏ ở mép màn hình. */
@@ -400,48 +439,71 @@ class View {
     if (!every || this.frameId % every) return;
     const m = list[this.mirrorTurn++ % list.length], matrix = this.own.root.matrixWorld;
     m.camera.position.set(...m.at).applyMatrix4(matrix);
-    m.camera.lookAt(new THREE.Vector3(m.at[0] - Math.cos(m.yaw), m.at[1] - Math.sin(m.yaw), m.at[2] - 0.03).applyMatrix4(matrix));
+    const [turn, tip] = this.angles?.[m.name] ?? [0, 0], yaw = m.yaw + turn, pitch = (m.pitch ?? -0.03) + tip;
+    m.camera.lookAt(new THREE.Vector3(m.at[0] - Math.cos(yaw), m.at[1] - Math.sin(yaw), m.at[2] + Math.tan(pitch)).applyMatrix4(matrix));
     const own = this.own;
     this.cabin.root.visible = false;
-    if (m.at[1] === 0) own.root.visible = false;
-    own.body.visible = own.upper.visible = true;
+    // Gương giữa nhìn qua kính sau, hai gương ngoài thấy hông xe.
+    own.body.visible = own.upper.visible = !m.frame;
+    this.rear.visible = !!m.frame;
+    for (const w of own.wheels) w.pivot.visible = !m.frame;
     const shadows = this.renderer.shadowMap.autoUpdate;
     this.renderer.shadowMap.autoUpdate = false;
     this.renderer.setRenderTarget(m.target);
     this.renderer.render(this.scene, m.camera);
     this.renderer.setRenderTarget(null);
     this.renderer.shadowMap.autoUpdate = shadows;
-    own.root.visible = true;
+    this.rear.visible = false;
+    own.body.visible = own.upper.visible = true;
+    for (const w of own.wheels) w.pivot.visible = true;
     (this.truck ? own.upper : own.body).visible = false;
     this.cabin.root.visible = true;
   }
 
-  /** Đo tốc độ khung hình, hạ hoặc nâng chất lượng cho hợp máy. */
-  adapt(dt) {
+  /**
+   * Đo tốc độ khung hình, hạ hoặc nâng chất lượng cho hợp máy, và báo số đo cho
+   * app. Chỉ kêu chậm khi mức thấp nhất vẫn không lái nổi.
+   */
+  adapt(gap) {
     const s = this.stats;
-    if (s.settle > 0) { s.settle -= dt; return; }
+    if (s.settle > 0) { s.settle -= Math.min(gap, 0.5); return; }
+    // Một lần khựng dài (mở bảng khác, biên dịch shader) không phản ánh sức máy.
+    if (gap > 0.6 && !s.crawl) { s.crawl = true; return; }
+    s.crawl = false;
     s.frames++;
-    s.time += dt;
+    s.time += gap;
     if (s.time < 2) return;
-    const ms = (s.time / s.frames) * 1000;
-    s.frames = s.time = 0;
+    const ms = (s.time / s.frames) * 1000, work = s.work / s.frames;
+    s.frames = s.time = s.work = 0;
+    tell(`stats ${Math.round(1000 / ms)} ${Math.round(work)} ${this.level} ${this.gpu()}`);
     if (ms > 27) {
       if (this.level > 0) {
-        this.level--;
+        this.level = ms > 60 ? Math.max(0, this.level - 2) : this.level - 1;
         this.ceiling = this.level;
         this.applyQuality();
         this.resize();
         s.settle = 1;
-      } else if (ms > 50 && !this.reported) {
+      } else if (ms > 80 && (s.bad = (s.bad ?? 0) + 1) >= 2 && !this.reported) {
         this.reported = true;
         tell('slow');
       }
-    } else if (ms < 17.5 && this.level < (this.ceiling ?? 4) && this.level < 4) {
-      this.level++;
-      this.applyQuality();
-      this.resize();
-      s.settle = 1;
+    } else {
+      s.bad = 0;
+      if (ms < 17.5 && this.level < (this.ceiling ?? 4)) {
+        this.level++;
+        this.applyQuality();
+        this.resize();
+        s.settle = 1;
+      }
     }
+  }
+
+  gpu() {
+    if (!this.gpuName) {
+      const gl = this.renderer.getContext(), info = gl.getExtension('WEBGL_debug_renderer_info');
+      this.gpuName = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+    }
+    return this.gpuName;
   }
 }
 
@@ -486,12 +548,14 @@ const view = new View();
 let last = 0;
 function loop(now) {
   requestAnimationFrame(loop);
-  const dt = Math.min(0.1, (now - last) / 1000);
+  const gap = (now - last) / 1000, dt = Math.min(0.1, gap);
   last = now;
   if (view.paused || document.hidden) return;
   // Đổi cỡ khung sẽ xóa hình, nên phải làm trước khi vẽ.
-  if (view.shown) view.adapt(dt);
+  if (view.shown) view.adapt(gap);
+  const start = performance.now();
   view.frame(dt);
+  view.stats.work += performance.now() - start;
 }
 
 window.Real = {
@@ -499,6 +563,8 @@ window.Real = {
   world: (data) => view.world(data),
   state: (data) => view.state(data),
   view: (mode) => { view.mode = mode; },
+  // Góc xoay từng gương, tính bằng radian: { left: [sang phải, lên], ... }.
+  mirrors: (angles) => { view.angles = angles; },
   sound: (on) => { view.wantSound = on; view.sound?.enable(on && !view.paused); },
   pause: (on) => { view.paused = on; view.stats.settle = 1; view.sound?.enable(!!view.wantSound && !on); },
 };

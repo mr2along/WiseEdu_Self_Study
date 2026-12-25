@@ -2,6 +2,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gplx_tuhoc/game/cabin_view.dart';
 import 'package:gplx_tuhoc/game/car.dart';
 import 'package:gplx_tuhoc/game/city_session.dart';
 import 'package:gplx_tuhoc/game/course.dart';
@@ -10,6 +11,7 @@ import 'package:gplx_tuhoc/game/game_store.dart';
 import 'package:gplx_tuhoc/game/geometry.dart';
 import 'package:gplx_tuhoc/game/haul_session.dart';
 import 'package:gplx_tuhoc/game/highway.dart';
+import 'package:gplx_tuhoc/game/mirrors.dart';
 import 'package:gplx_tuhoc/game/scene.dart';
 import 'package:gplx_tuhoc/game/session.dart';
 import 'package:gplx_tuhoc/game/ui/controls.dart';
@@ -162,6 +164,62 @@ void main() {
         expect(tester.takeException(), isNull, reason: '$size');
       }
     }
+  });
+
+  testWidgets('máy dọc: cảnh lái phủ kín, bản đồ nằm gọn trong táp lô', (
+    tester,
+  ) async {
+    const size = Size(411, 890);
+    await _open(
+      tester,
+      () => CitySession(transmission: Transmission.automatic),
+      size: size,
+    );
+    final layout = CabinLayout.of(size);
+    final wheel = tester.getRect(find.byType(SteeringWheel));
+    expect(wheel.center, offsetMoreOrLessEquals(layout.wheel, epsilon: 0.1));
+    // Nửa trên màn hình chỉ có bảng điểm và cột nút, không nút lái nào.
+    for (final f in [find.text('Ga'), find.text('D'), find.text('Phanh')]) {
+      expect(tester.getRect(f).top, greaterThan(size.height * 0.55));
+      expect(tester.getRect(f).overlaps(wheel), isFalse);
+    }
+    expect(layout.screen.top, greaterThan(size.height * 0.5));
+  });
+
+  testWidgets('chỉnh gương thì xe đứng yên và góc gương được lưu', (
+    tester,
+  ) async {
+    final session = await _open(
+      tester,
+      () => CitySession(transmission: Transmission.automatic),
+    );
+    session.car
+      ..belt = true
+      ..gear = 1;
+    await _run(tester, 1);
+    await tester.tap(find.byTooltip('Chỉnh gương'));
+    await tester.pump();
+    final time = session.time;
+    await tester.tap(find.text('Phải'));
+    await tester.pump();
+    final hold = await tester.startGesture(
+      tester.getCenter(find.byTooltip('Ngửa gương lên')),
+    );
+    await _run(tester, 0.5);
+    await hold.up();
+    await tester.tap(find.byTooltip('Xoay gương sang trái'));
+    await tester.pump();
+    expect(session.time, time);
+    await tester.tap(find.text('Xong'));
+    await _run(tester, 0.3);
+    expect(session.time, greaterThan(time));
+
+    final mirrors = (await GameStore.open()).mirrors;
+    expect(mirrors.of(Mirror.left), (0, 0));
+    final (turn, tip) = mirrors.of(Mirror.right);
+    expect(turn, lessThan(0));
+    expect(tip, greaterThan(0.02));
+    expect(Mirrors.decode('hỏng').of(Mirror.right), (0, 0));
   });
 
   testWidgets('bàn phím lái được trên bản web', (tester) async {

@@ -543,7 +543,8 @@ class CourseSession extends DriveSession {
   }
 
   @override
-  void paintScene(Scene scene) => CourseView.paint(scene, this);
+  void paintScene(Scene scene, {bool cab = false}) =>
+      CourseView.paint(scene, this, cab: cab);
 
   @override
   void paintWorld(Scene scene) => CourseView.paintWorld(scene, this);

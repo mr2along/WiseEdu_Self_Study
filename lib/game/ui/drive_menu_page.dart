@@ -88,9 +88,18 @@ class _DriveMenuPageState extends State<DriveMenuPage> {
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: const Text('Đồ họa chân thật'),
-            subtitle: const Text('Tắt đi nếu hình bị giật hoặc máy nóng.'),
+            subtitle: Text(
+              [
+                'Tắt đi nếu hình bị giật hoặc máy nóng.',
+                if (store.realReport case final report?)
+                  'Lần gần nhất: $report',
+              ].join('\n'),
+            ),
             value: store.realistic,
-            onChanged: (v) => setState(() => store.realistic = v),
+            onChanged: (v) => setState(() {
+              store.realistic = v;
+              if (v) store.realHybrid = true;
+            }),
           ),
         const SizedBox(height: 16),
         Container(
