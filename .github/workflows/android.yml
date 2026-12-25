@@ -43,19 +43,23 @@ jobs:
       - name: Mở thử bản release trên máy ảo Android 17
         run: |
           sudo chmod 666 /dev/kvm
-          export TAP_WAIT=25
+          export TAP_WAIT=70
+          mkdir -p build/emulator; (n=100; while true; do sleep 8; n=$((n+1)); $ANDROID_HOME/platform-tools/adb exec-out screencap -p > build/emulator/t-$n-$(date +%M%S).png 2>/dev/null || true; done) &
+          trap 'kill %1' EXIT
           tool/open_on_emulator.sh build/app/outputs/flutter-apk/app-x86_64-release.apk build/emulator \
-            'Lái xe mô phỏng: sa hình và lái tự do' 'Lái tự do' '<' 'Thoát' 'Vào thi' '<' 'Thoát' 'Nhận chuyến'
+            'Lái xe mô phỏng: sa hình và lái tự do' 'Lái tự do' '<' 'Thoát' 'Vào thi' '<' 'Thoát' 'Nhận chuyến' 'Nước đóng chai đi Vĩnh Long'
       - name: TẠM - in ảnh
         if: always()
         run: |
           python3 -c "import PIL" || pip install -q pillow
-          grep -hiE "RealView|chromium|console" build/emulator/logcat-nut-*.txt | sort -u | head -60 || true
+          grep -hE "RealView" build/emulator/logcat-nut-*.txt | sort -u | head -60 || true
           python3 - <<'P'
           import base64, glob, io
           from PIL import Image
           for f in sorted(glob.glob('build/emulator/**/*.png', recursive=True)):
-              i = Image.open(f).convert('RGB'); i.thumbnail((540, 1200)); b = io.BytesIO(); i.save(b, 'JPEG', quality=70)
+              try: i = Image.open(f).convert('RGB')
+              except Exception: continue
+              i.thumbnail((360, 800)); b = io.BytesIO(); i.save(b, 'JPEG', quality=70)
               t = base64.b64encode(b.getvalue()).decode()
               print('ANH', f)
               for k in range(0, len(t), 4000): print('B64', t[k:k+4000])

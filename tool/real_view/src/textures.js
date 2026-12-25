@@ -18,18 +18,22 @@ export function noise(size, cells, octaves, seed, fade = 0.5) {
   let amplitude = 1, total = 0;
   for (let o = 0; o < octaves; o++) {
     const n = cells << o;
-    const grid = Float32Array.from({ length: n * n }, rnd);
-    const smooth = Array.from({ length: size }, (_, i) => {
-      const f = (i / size) * n, a = Math.floor(f), t = f - a;
-      return [a % n, (a + 1) % n, t * t * (3 - 2 * t)];
-    });
-    for (let y = 0; y < size; y++) {
-      const [y0, y1, v] = smooth[y];
-      for (let x = 0; x < size; x++) {
-        const [x0, x1, u] = smooth[x];
-        const top = grid[y0 * n + x0] * (1 - u) + grid[y0 * n + x1] * u;
-        const low = grid[y1 * n + x0] * (1 - u) + grid[y1 * n + x1] * u;
-        out[y * size + x] += (top * (1 - v) + low * v) * amplitude;
+    const grid = new Float32Array(n * n);
+    for (let i = 0; i < grid.length; i++) grid[i] = rnd();
+    // Chỉ số ô và trọng số tính một lần cho cả hàng lẫn cột.
+    const low = new Int32Array(size), high = new Int32Array(size), weight = new Float32Array(size);
+    for (let i = 0; i < size; i++) {
+      const f = (i / size) * n, t = f - (low[i] = Math.floor(f));
+      high[i] = (low[i] + 1) % n;
+      weight[i] = t * t * (3 - 2 * t);
+    }
+    const line = new Float32Array(n);
+    for (let y = 0, i = 0; y < size; y++) {
+      const r0 = low[y] * n, r1 = high[y] * n, v = weight[y];
+      for (let x = 0; x < n; x++) line[x] = (grid[r0 + x] + (grid[r1 + x] - grid[r0 + x]) * v) * amplitude;
+      for (let x = 0; x < size; x++, i++) {
+        const l = line[low[x]];
+        out[i] += l + (line[high[x]] - l) * weight[x];
       }
     }
     total += amplitude;

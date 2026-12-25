@@ -52,7 +52,7 @@ enum RealViewFailure { slow, broken }
 
 class _RealViewState extends State<RealView> {
   /// Quá lâu mà chưa có hình đầu tiên thì coi như máy không dựng được.
-  static const _patience = Duration(seconds: 30);
+  static const _patience = Duration(seconds: 45);
 
   late final WebViewController _web;
   late final Timer _deadline;
@@ -84,6 +84,7 @@ class _RealViewState extends State<RealView> {
   }
 
   void _onMessage(String message) {
+    debugPrint('RealView: $message');
     if (!mounted || _done) return;
     switch (message) {
       case 'loaded':
@@ -98,7 +99,6 @@ class _RealViewState extends State<RealView> {
       case 'slow':
         _fail(RealViewFailure.slow);
       default:
-        debugPrint('RealView: $message');
         if (message.startsWith('error')) _fail(RealViewFailure.broken);
     }
   }

@@ -47,7 +47,14 @@ Hình biển báo được vẽ lại bằng `tools/build_signs.py`.
 
 ## Lái xe mô phỏng
 
-Mã nằm trong `lib/game/`. Cảnh 3D tự vẽ trên Canvas, chạy không cần mạng và không dùng thư viện game.
+Mã nằm trong `lib/game/`. Luật chơi, cách xe chạy và chấm điểm viết bằng Dart, chạy không cần mạng. Có hai cách dựng hình:
+
+- **Chân thật** (mặc định trên Android): `ui/real_view.dart` mở WebView chạy trang WebGL trong `assets/real/`. App gửi sân bãi một lần (`world_recorder.dart`), rồi gửi trạng thái xe ở mỗi khung hình (`live_state.dart`). Trang tự hạ chất lượng khi máy chậm; vẫn quá chậm thì app chuyển sang bản nhẹ.
+- **Nhẹ**: vẽ trên Canvas (`scene.dart` và các tệp `*_view.dart`), dùng cho máy yếu và bản web.
+
+Mã nguồn trang WebGL nằm ở `tool/real_view/`. Sửa xong thì đóng gói lại: `cd tool/real_view && npm install && npm run build`.
+
+Các tệp chính:
 
 - `course.dart`, `course_session.dart`: sân 11 bài và phần chấm điểm. Mức trừ theo Thông tư 12/2025/TT-BCA, kích thước hình theo QCVN 15:2026/BCA. Xe số tự động được miễn bài thay đổi số. Từ 1/3/2027 áp dụng Thông tư 108/2026/TT-BCA; cần đối chiếu lại với toàn văn phụ lục trước ngày đó.
 - `city_session.dart`: lái tự do, có đèn tín hiệu, xe cộ, người đi bộ. Mức trừ điểm ở chế độ này do app tự đặt.
