@@ -202,10 +202,11 @@ class _DrivePageState extends State<DrivePage>
   void _onRealFailed(RealViewFailure failure) {
     final store = widget.store;
     final String text;
-    if (failure == RealViewFailure.slow && store.realHybrid) {
-      // Có máy chỉ chậm vì cách ghép WebView, nên thử cách còn lại trước.
+    if (store.realHybrid) {
+      // Có máy chỉ chậm hoặc không lên hình vì cách ghép WebView, nên thử cách
+      // còn lại trước.
       store.realHybrid = false;
-      text = 'Hình đang chậm, app thử cách dựng khác.';
+      text = 'App đang thử cách dựng hình khác cho hợp máy.';
       setState(() {
         _realKey = GlobalKey();
         _realShown = false;

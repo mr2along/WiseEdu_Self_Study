@@ -74,7 +74,14 @@ class _RealViewState extends State<RealView> {
   );
 
   late final WebViewController _web;
-  late final Timer _deadline;
+
+  /// Vài máy ghép thẳng vào cửa sổ thì trang không được vẽ, nên chờ ngắn hơn
+  /// để kịp đổi sang cách kia.
+  static const _hybridPatience = Duration(
+    seconds: int.fromEnvironment('HYBRID_PATIENCE', defaultValue: 25),
+  );
+
+  late Timer _deadline;
   bool _ready = false;
   bool _done = false;
 
@@ -110,6 +117,13 @@ class _RealViewState extends State<RealView> {
         _run('Real.world(${WorldRecorder.encode(widget.session)})');
       case 'ready':
         _ready = true;
+        if (widget.hybrid) {
+          _deadline.cancel();
+          _deadline = Timer(
+            _hybridPatience,
+            () => _fail(RealViewFailure.broken),
+          );
+        }
         _sendOptions();
         _sendState();
       case 'shown':

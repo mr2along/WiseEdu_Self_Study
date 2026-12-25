@@ -545,12 +545,13 @@ function bay(length, width) {
 }
 
 const view = new View();
-let last = 0;
+let last = 0, started = false;
 function loop(now) {
   requestAnimationFrame(loop);
   const gap = (now - last) / 1000, dt = Math.min(0.1, gap);
   last = now;
   if (view.paused || document.hidden) return;
+  if (!started && view.own) { started = true; tell(`drawing ${view.gpu()}`); }
   // Đổi cỡ khung sẽ xóa hình, nên phải làm trước khi vẽ.
   if (view.shown) view.adapt(gap);
   const start = performance.now();
