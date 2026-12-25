@@ -494,6 +494,15 @@ class HaulSession extends DriveSession {
   void paintScene(Scene scene) => HaulView.paint(scene, this);
 
   @override
+  void paintWorld(Scene scene) => HaulView.paintWorld(scene, this);
+
+  @override
+  String get worldName => 'highway';
+
+  @override
+  double get worldRadius => Highway.length / 2;
+
+  @override
   void paintMap(Canvas canvas, Size size) =>
       HaulView.paintMap(canvas, size, this);
 }

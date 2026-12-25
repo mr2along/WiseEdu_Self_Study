@@ -5,6 +5,7 @@ import 'package:flutter/painting.dart' show TextPainter, TextSpan, TextStyle;
 
 import 'geometry.dart';
 import 'scene.dart';
+import 'world_recorder.dart';
 
 const _glass = 0xFF26323E;
 const _tyre = 0xFF1E2023;
@@ -338,6 +339,7 @@ void paintPerson(Scene scene, Offset at, int shirt) {
 
 /// Cây tán tròn cắt gọn, kiểu trồng ở dải phân cách.
 void paintBush(Scene scene, Offset at, double size) {
+  if (scene.recorder case final r?) return r.prop('bush', [at.dx, at.dy, size]);
   scene.faces(
     box(
       at.dx - 0.06,
@@ -353,6 +355,9 @@ void paintBush(Scene scene, Offset at, double size) {
 }
 
 void paintTree(Scene scene, Offset at, double height) {
+  if (scene.recorder case final r?) {
+    return r.prop('tree', [at.dx, at.dy, height]);
+  }
   scene.faces(
     box(
       at.dx - 0.15,
@@ -391,6 +396,9 @@ void _blob(Scene scene, V3 c, double r, int color) {
 
 /// Cây cọ như ở các khu công nghiệp phía nam.
 void paintPalm(Scene scene, Offset at, double height, int seed) {
+  if (scene.recorder case final r?) {
+    return r.prop('palm', [at.dx, at.dy, height, seed]);
+  }
   scene.faces(
     box(
       at.dx - 0.28,
@@ -422,6 +430,9 @@ void paintPalm(Scene scene, Offset at, double height, int seed) {
 }
 
 void paintPole(Scene scene, Offset at, Offset arm, double height) {
+  if (scene.recorder case final r?) {
+    return r.prop('pole', [at.dx, at.dy, arm.dx, arm.dy, height]);
+  }
   scene.faces(
     box(
       at.dx - 0.13,
@@ -482,7 +493,16 @@ void label(
 }
 
 /// Biển chữ nhật nền xanh trên cột, chân biển tại [at].
-void paintBoard(Scene scene, V3 at, String big, String small) {
+void paintBoard(Scene scene, V3 at, String big, String small, Offset travel) {
+  if (scene.recorder case final r?) {
+    return r.prop('board', [
+      at.x,
+      at.y,
+      WorldRecorder.facing(travel),
+      big,
+      small,
+    ]);
+  }
   scene.sprite(at, (c) {
     c.drawRect(
       const Rect.fromLTRB(-0.05, -1.6, 0.05, 0),
@@ -507,7 +527,10 @@ void paintBoard(Scene scene, V3 at, String big, String small) {
 }
 
 /// Biển tròn viền đỏ ghi tốc độ tối đa.
-void paintSpeedSign(Scene scene, Offset at, int limit) {
+void paintSpeedSign(Scene scene, Offset at, int limit, Offset travel) {
+  if (scene.recorder case final r?) {
+    return r.prop('speed', [at.dx, at.dy, WorldRecorder.facing(travel), limit]);
+  }
   scene.sprite(V3.ground(at), (c) {
     c
       ..drawRect(

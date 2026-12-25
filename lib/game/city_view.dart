@@ -92,7 +92,9 @@ abstract final class CityView {
             _Prop(p, 1, (c) {
               final d = vertical ? Offset(0, dir) : Offset(dir, 0);
               // Chỉ hiện với người đi đúng chiều của biển.
-              if (dot(unit(c.camera.yaw), d) > 0) paintSpeedSign(c, p, limit);
+              if (c.recorder != null || dot(unit(c.camera.yaw), d) > 0) {
+                paintSpeedSign(c, p, limit, d);
+              }
             }),
           );
         }
@@ -137,9 +139,25 @@ abstract final class CityView {
       final floors = 1 + random.nextInt(4);
       final height = floors * 3.4 + 0.6;
       final wall = _walls[random.nextInt(_walls.length)];
-      final faces = _house(r, facing, floors, height, wall, random.nextInt(4));
+      final style = random.nextInt(4);
+      final faces = _house(r, facing, floors, height, wall, style);
       props.add(
-        _Prop(r.center, r.longestSide / 2, (scene) => scene.faces(faces)),
+        _Prop(r.center, r.longestSide / 2, (scene) {
+          if (scene.recorder case final recorder?) {
+            final across = facing.dx != 0;
+            return recorder.prop('house', [
+              r.center.dx,
+              r.center.dy,
+              facing.direction,
+              across ? r.height : r.width,
+              across ? r.width : r.height,
+              floors,
+              wall & 0xFFFFFF,
+              style,
+            ]);
+          }
+          scene.faces(faces);
+        }),
       );
     }
 
@@ -215,16 +233,20 @@ abstract final class CityView {
     return faces;
   }
 
-  static void paint(Scene scene, CitySession session) {
+  static void paintWorld(Scene scene) {
     scene.sky(_lawn);
     _ground(scene);
-    _target(scene, session);
-
     for (final prop in _props) {
       if (scene.visible(prop.at, prop.radius, 135)) {
         scene.object(scene.distanceTo(prop.at), () => prop.paint(scene));
       }
     }
+    if (scene.recorder != null) scene.paintObjects();
+  }
+
+  static void paint(Scene scene, CitySession session) {
+    paintWorld(scene);
+    _target(scene, session);
     for (final v in session.vehicles) {
       if (!scene.visible(v.position, 3)) continue;
       scene.object(scene.distanceTo(v.position), () {
@@ -406,6 +428,10 @@ abstract final class CityView {
     }
   }
 
+  /// Chân cột đèn cho xe chạy theo hướng [d], bên phải trước nút giao.
+  static Offset lightPost(Offset center, Offset d, Road road, Road crossing) =>
+      center - d * (crossing.half + 1) - leftOf(d) * (road.half + 0.9);
+
   static void _lights(Scene scene, CitySession session) {
     for (var i = 1; i < City.count - 1; i++) {
       for (var j = 1; j < City.count - 1; j++) {
@@ -423,8 +449,7 @@ abstract final class CityView {
           final vertical = d.dy != 0;
           final road = vertical ? column : row;
           final crossing = vertical ? row : column;
-          final at =
-              center - d * (crossing.half + 1) - leftOf(d) * (road.half + 0.9);
+          final at = lightPost(center, d, road, crossing);
           final lamp = City.lamp(session.time, vertical: vertical);
           scene.object(
             scene.distanceTo(at),

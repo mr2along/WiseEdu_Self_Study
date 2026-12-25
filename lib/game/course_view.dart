@@ -130,6 +130,31 @@ abstract final class CourseView {
   }();
 
   static void paint(Scene scene, CourseSession session) {
+    paintWorld(scene, session);
+    for (final at in lights) {
+      _light(scene, at, session.lamp);
+    }
+    final car = session.car;
+    // Giữ xe của người chơi trước các viền ngay dưới gầm.
+    scene.object(
+      max(0, scene.distanceTo(car.center) - 1.2),
+      () => paintPlayer(
+        scene,
+        car,
+        session.time,
+        z: Course.height(car.position),
+        alarm: session.hazardOn,
+      ),
+    );
+    scene.paintObjects();
+  }
+
+  static const lights = [
+    Offset(55.2, Course.lightY),
+    Offset(64.8, Course.lightY),
+  ];
+
+  static void paintWorld(Scene scene, CourseSession session) {
     scene.sky(_grass);
     for (final tile in _tiles) {
       final mid = (tile[0] + tile[2]) / 2;
@@ -161,27 +186,13 @@ abstract final class CourseView {
           V3.ground(at),
           'BÀI ${lesson.number}',
           _short[lesson.kind]!,
+          unit(lesson.begin.direction),
         ),
       );
     }
-    _light(scene, const Offset(55.2, Course.lightY), session.lamp);
-    _light(scene, const Offset(64.8, Course.lightY), session.lamp);
     _plate(scene, const Offset(-19, Course.gearUp), 'TĂNG SỐ');
     _plate(scene, const Offset(-19, Course.gearDown), 'GIẢM SỐ');
-
-    final car = session.car;
-    // Giữ xe của người chơi trước các viền ngay dưới gầm.
-    scene.object(
-      max(0, scene.distanceTo(car.center) - 1.2),
-      () => paintPlayer(
-        scene,
-        car,
-        session.time,
-        z: Course.height(car.position),
-        alarm: session.hazardOn,
-      ),
-    );
-    scene.paintObjects();
+    if (scene.recorder != null) scene.paintObjects();
   }
 
   static const _short = {
@@ -207,6 +218,9 @@ abstract final class CourseView {
   }
 
   static void _plate(Scene scene, Offset at, String text) {
+    if (scene.recorder case final r?) {
+      return r.prop('plate', [at.dx, at.dy, south, text]);
+    }
     if (!scene.visible(at, 2, 90)) return;
     scene.object(
       scene.distanceTo(at),

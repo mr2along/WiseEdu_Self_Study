@@ -132,7 +132,12 @@ abstract final class HaulView {
           2,
           120,
           (c, p) => _facing(c, depot.at + offset)
-              ? paintSpeedSign(c, p, limit)
+              ? paintSpeedSign(
+                  c,
+                  p,
+                  limit,
+                  unit(Highway.heading(depot.at + offset)),
+                )
               : null,
         );
       }
@@ -149,6 +154,7 @@ abstract final class HaulView {
   }
 
   static bool _facing(Scene scene, double s) =>
+      scene.recorder != null ||
       dot(unit(scene.camera.yaw), unit(Highway.heading(s))) > 0;
 
   static const _walls = [
@@ -173,6 +179,7 @@ abstract final class HaulView {
     final half = 6 + random.nextDouble() * 2.5;
     // Trục y của khối hướng sang trái đường; mặt tiền quay ra đường.
     final face = side * 5.0;
+    final style = random.nextInt(4);
     final model = BlockModel([
       [
         ...box(-half, -5, 0, half, 5, h, wall, top: 0xFFA9685A),
@@ -183,9 +190,7 @@ abstract final class HaulView {
           half - 0.2,
           2.7,
           3.4,
-          const [0xFFB8322A, 0xFF1F5FA8, 0xFF2D7F53, 0xFFD98E1F][random.nextInt(
-            4,
-          )],
+          const [0xFFB8322A, 0xFF1F5FA8, 0xFF2D7F53, 0xFFD98E1F][style],
         ),
         for (var f = 1; f < floors; f++)
           for (var x = -half + 1; x < half - 2; x += 3)
@@ -200,13 +205,21 @@ abstract final class HaulView {
       ],
     ]);
     final heading = Highway.heading(s);
-    add(
-      s,
-      side * (21 + random.nextDouble() * 2),
-      10,
-      260,
-      (c, p) => model.paint(c, p, heading),
-    );
+    add(s, side * (21 + random.nextDouble() * 2), 10, 260, (c, p) {
+      if (c.recorder case final recorder?) {
+        return recorder.prop('house', [
+          p.dx,
+          p.dy,
+          (leftOf(unit(heading)) * side).direction,
+          half * 2,
+          10,
+          floors,
+          wall & 0xFFFFFF,
+          style,
+        ]);
+      }
+      model.paint(c, p, heading);
+    });
   }
 
   static void _gantry(
@@ -224,6 +237,9 @@ abstract final class HaulView {
       box(-0.1, -4, 5.1, 0.1, 4, 7.9, 0xFF0F6B3C),
     ]);
     add(s, 5.75, 7, 280, (c, p) {
+      if (c.recorder case final recorder?) {
+        return recorder.prop('gantry', [p.dx, p.dy, heading + pi, name, text]);
+      }
       model.paint(c, p, heading);
       if (!_facing(c, s)) return;
       c.sprite(V3.ground(p - unit(heading) * 0.12, 6.5), (canvas) {
@@ -249,6 +265,14 @@ abstract final class HaulView {
         ],
       ]);
       add(depot.at + x, Depot.depth + 10.5, 15, 300, (c, p) {
+        if (c.recorder case final recorder?) {
+          return recorder.prop('warehouse', [
+            p.dx,
+            p.dy,
+            leftOf(unit(heading)).direction,
+            x == -12 ? 'KHO ${depot.name.toUpperCase()}' : '',
+          ]);
+        }
         model.paint(c, p, heading);
         if (x != -12) return;
         final board = p + leftOf(unit(heading)) * 9.2;
@@ -268,7 +292,7 @@ abstract final class HaulView {
     }
   }
 
-  static void paint(Scene scene, HaulSession session, {bool cab = false}) {
+  static void paintWorld(Scene scene, HaulSession session) {
     scene.sky(_grass);
     _hills(scene);
     final (eye, _) = Highway.locate(
@@ -304,6 +328,11 @@ abstract final class HaulView {
         }
       }
     }
+    if (scene.recorder != null) scene.paintObjects();
+  }
+
+  static void paint(Scene scene, HaulSession session, {bool cab = false}) {
+    paintWorld(scene, session);
     for (final v in session.traffic) {
       final at = v.position;
       if (scene.visible(at, 5)) {
@@ -502,7 +531,7 @@ abstract final class HaulView {
       final target = goal && right == Depot.bay;
       final color = target ? 0xFFF9C531 : _white;
       const l = Depot.bayHalfLength, w = Depot.bayHalfWidth;
-      if (target) {
+      if (target && scene.recorder == null) {
         final pulse = 0x44 + (0x22 * sin(session.time * 4)).round();
         _quad(
           scene,

@@ -17,6 +17,7 @@ class GameStore {
   static const _kHaulTrips = 'game_haul_trips';
   static const _kHaulCity = 'game_haul_city';
   static const _kSound = 'game_sound';
+  static const _kRealistic = 'game_realistic';
 
   final SharedPreferences _prefs;
 
@@ -28,6 +29,10 @@ class GameStore {
 
   bool get sound => _prefs.getBool(_kSound) ?? true;
   set sound(bool value) => _prefs.setBool(_kSound, value);
+
+  /// Dựng cảnh chân thật, hay dùng bản vẽ nhẹ cho máy yếu.
+  bool get realistic => _prefs.getBool(_kRealistic) ?? true;
+  set realistic(bool value) => _prefs.setBool(_kRealistic, value);
 
   /// Điểm cao nhất của lần thi đạt, null nếu chưa đạt lần nào.
   int? get courseBest => _prefs.getInt(_kBest);

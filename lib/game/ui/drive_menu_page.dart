@@ -11,6 +11,7 @@ import '../session.dart';
 import '../street_view.dart';
 import 'drive_page.dart';
 import 'haul_page.dart';
+import 'real_view.dart';
 
 /// Chọn chế độ lái và bài cần luyện.
 class DriveMenuPage extends StatefulWidget {
@@ -83,6 +84,14 @@ class _DriveMenuPageState extends State<DriveMenuPage> {
               : 'Số tự động được miễn bài thay đổi số trên đường bằng.',
           style: theme.textTheme.bodySmall,
         ),
+        if (RealView.supported)
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Đồ họa chân thật'),
+            subtitle: const Text('Tắt đi nếu hình bị giật hoặc máy nóng.'),
+            value: store.realistic,
+            onChanged: (v) => setState(() => store.realistic = v),
+          ),
         const SizedBox(height: 16),
         Container(
           padding: const EdgeInsets.all(16),

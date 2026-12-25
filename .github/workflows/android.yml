@@ -43,7 +43,23 @@ jobs:
       - name: Mở thử bản release trên máy ảo Android 17
         run: |
           sudo chmod 666 /dev/kvm
-          tool/open_on_emulator.sh build/app/outputs/flutter-apk/app-x86_64-release.apk build/emulator
+          export TAP_WAIT=25
+          tool/open_on_emulator.sh build/app/outputs/flutter-apk/app-x86_64-release.apk build/emulator \
+            'Lái xe mô phỏng: sa hình và lái tự do' 'Lái tự do' '<' 'Thoát' 'Vào thi' '<' 'Thoát' 'Nhận chuyến'
+      - name: TẠM - in ảnh
+        if: always()
+        run: |
+          python3 -c "import PIL" || pip install -q pillow
+          grep -hiE "RealView|chromium|console" build/emulator/logcat-nut-*.txt | sort -u | head -60 || true
+          python3 - <<'P'
+          import base64, glob, io
+          from PIL import Image
+          for f in sorted(glob.glob('build/emulator/**/*.png', recursive=True)):
+              i = Image.open(f).convert('RGB'); i.thumbnail((540, 1200)); b = io.BytesIO(); i.save(b, 'JPEG', quality=70)
+              t = base64.b64encode(b.getvalue()).decode()
+              print('ANH', f)
+              for k in range(0, len(t), 4000): print('B64', t[k:k+4000])
+          P
       - uses: actions/upload-artifact@v4
         if: always()
         with:

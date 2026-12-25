@@ -546,6 +546,12 @@ class CourseSession extends DriveSession {
   void paintScene(Scene scene) => CourseView.paint(scene, this);
 
   @override
+  void paintWorld(Scene scene) => CourseView.paintWorld(scene, this);
+
+  @override
+  String get worldName => 'course';
+
+  @override
   void paintMap(Canvas canvas, Size size) =>
       CourseView.paintMap(canvas, size, this);
 }

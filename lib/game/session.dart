@@ -60,6 +60,13 @@ abstract class DriveSession {
   void step(double dt);
   void paintScene(Scene scene);
 
+  /// Phần đứng yên của cảnh, dùng cho đồ họa chân thật.
+  void paintWorld(Scene scene);
+  String get worldName;
+
+  /// Bán kính quanh xe đủ để thấy hết [paintWorld].
+  double get worldRadius => 2000;
+
   /// Vẽ bản đồ quanh xe.
   void paintMap(Canvas canvas, Size size);
 

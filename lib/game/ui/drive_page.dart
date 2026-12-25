@@ -19,6 +19,7 @@ import '../session.dart';
 import '../truck.dart';
 import 'controls.dart';
 import 'drive_result_page.dart';
+import 'real_view.dart';
 
 enum _View { chase, top, driver }
 
@@ -45,11 +46,17 @@ class _DrivePageState extends State<DrivePage>
   final _input = DriverInput();
   final _speech = SpeechService();
   final _focus = FocusNode();
+  // Giữ nguyên WebView khi xoay máy.
+  final _realKey = GlobalKey();
   bool _canSpeak = false;
   late bool _sound = widget.store.sound;
   bool _paused = false;
   bool _leaving = false;
   late _View _view;
+
+  /// Đang dùng khung nhìn chân thật thay cho bản vẽ nhẹ.
+  late bool _real = widget.store.realistic && RealView.supported;
+  bool _realShown = false;
   Duration _last = Duration.zero;
   double _pending = 0;
   double _hudClock = 0;
@@ -57,6 +64,9 @@ class _DrivePageState extends State<DrivePage>
   int _seenEvents = 0;
 
   Car get _car => _session.car;
+
+  /// Cảnh chân thật chưa lên hình thì xe chưa chạy.
+  bool get _loading => _real && !_realShown;
 
   @override
   void initState() {
@@ -108,7 +118,7 @@ class _DrivePageState extends State<DrivePage>
   void _tick(Duration now) {
     final dt = min(0.1, (now - _last).inMicroseconds / 1e6);
     _last = now;
-    if (_paused || _leaving) return;
+    if (_paused || _leaving || _loading) return;
     _pending += dt;
     while (_pending >= _step) {
       _pending -= _step;
@@ -135,7 +145,7 @@ class _DrivePageState extends State<DrivePage>
   }
 
   Future<void> _showResult() async {
-    _leaving = true;
+    setState(() => _leaving = true);
     _input.release();
     final session = _session, store = widget.store;
     if (session is CourseSession) {
@@ -166,8 +176,22 @@ class _DrivePageState extends State<DrivePage>
     }
   }
 
+  void _onRealFailed(RealViewFailure failure) {
+    final slow = failure == RealViewFailure.slow;
+    // Máy yếu thì lần sau vào thẳng đồ họa nhẹ, người chơi vẫn bật lại được.
+    if (slow) widget.store.realistic = false;
+    setState(() => _real = false);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          slow ? 'Máy dựng hình chậm nên đã chuyển sang đồ họa nhẹ.' : 'Máy này chưa dựng được đồ họa chân thật, đã chuyển sang bản nhẹ.',
+        ),
+      ),
+    );
+  }
+
   Future<void> _pause() async {
-    _paused = true;
+    setState(() => _paused = true);
     _input.release();
     if (_canSpeak) unawaited(_speech.stop());
     final choice = await showDialog<String>(
@@ -333,12 +357,7 @@ class _DrivePageState extends State<DrivePage>
         child: LayoutBuilder(
           builder: (context, box) {
             final wide = box.maxWidth > box.maxHeight;
-            final view = RepaintBoundary(
-              child: CustomPaint(
-                size: Size.infinite,
-                painter: _WorldPainter(this),
-              ),
-            );
+            final view = _real ? _realView() : _lightView();
             final map = RepaintBoundary(
               child: CustomPaint(
                 size: Size.infinite,
@@ -412,6 +431,43 @@ class _DrivePageState extends State<DrivePage>
     ),
   );
 
+  Widget _lightView() => RepaintBoundary(
+    child: CustomPaint(size: Size.infinite, painter: _WorldPainter(this)),
+  );
+
+  Widget _realView() => Stack(
+    fit: StackFit.expand,
+    children: [
+      RealView(
+        key: _realKey,
+        session: _session,
+        frame: _frame,
+        view: _view.name,
+        sound: _sound,
+        paused: _paused || _leaving,
+        onShown: () => setState(() => _realShown = true),
+        onFailed: _onRealFailed,
+      ),
+      if (!_realShown)
+        const ColoredBox(
+          color: Color(0xFFC3D4DE),
+          child: Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              spacing: 12,
+              children: [
+                CircularProgressIndicator(),
+                Text(
+                  'Đang dựng cảnh',
+                  style: TextStyle(color: Color(0xFF1C2130)),
+                ),
+              ],
+            ),
+          ),
+        ),
+    ],
+  );
+
   Widget _overlay(double bannerWidth) => Padding(
     padding: const EdgeInsets.all(8),
     child: Stack(
@@ -452,7 +508,7 @@ class _DrivePageState extends State<DrivePage>
               ),
               PanelButton(
                 icon: _sound ? Icons.volume_up : Icons.volume_off,
-                tooltip: _sound ? 'Tắt giọng đọc' : 'Bật giọng đọc',
+                tooltip: _sound ? 'Tắt âm thanh' : 'Bật âm thanh',
                 onPressed: () => setState(() {
                   _sound = !_sound;
                   widget.store.sound = _sound;

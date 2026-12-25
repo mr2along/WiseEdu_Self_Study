@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
 # Cài APK lên máy ảo rồi mở app. Báo lỗi nếu app tự thoát.
-# Dùng: tool/open_on_emulator.sh <file.apk> <thư mục lưu ảnh và nhật ký>
+# Dùng: tool/open_on_emulator.sh <file.apk> <thư mục lưu ảnh và nhật ký> [nhãn nút...]
+# Có nhãn nút thì mở app rồi bấm lần lượt từng nút, chụp ảnh sau mỗi lần bấm. Nhãn '<' là nút quay lại.
 set -euo pipefail
 
 apk=$1
 out=$2
+shift 2
 package=vn.wiseedu.gplx_tuhoc
 image='system-images;android-37.0;google_apis;x86_64'
 sdk=${ANDROID_HOME:?}
@@ -34,22 +36,53 @@ done
 "$adb" shell getprop ro.build.version.release
 "$adb" install "$apk"
 
-failed=0
+crashed() {
+  local log=$out/logcat-$1.txt
+  "$adb" logcat -d >"$log"
+  if [ -n "$("$adb" shell pidof "$package" | tr -d '\r' || true)" ] &&
+    ! grep -qE "Gplx *: App dừng|FATAL EXCEPTION|Fatal signal" "$log"; then
+    return 1
+  fi
+  echo "::error::App tự thoát ở bước $1"
+  grep -E -A40 "Gplx *: App dừng|FATAL EXCEPTION|Fatal signal" "$log" | head -80 || true
+}
+
 # Lần hai kiểm tra app vẫn mở được khi đã có dữ liệu cũ.
 for run in 1 2; do
+  "$adb" shell am force-stop "$package"
   "$adb" logcat -c
   "$adb" shell am start -W -n "$package/.MainActivity" || true
   sleep 25
   "$adb" exec-out screencap -p >"$out/mo-lan-$run.png"
-  "$adb" logcat -d >"$out/logcat-$run.txt"
-  pid=$("$adb" shell pidof "$package" | tr -d '\r' || true)
-  if [ -z "$pid" ] || grep -qE "Gplx *: App dừng|FATAL EXCEPTION|Fatal signal" "$out/logcat-$run.txt"; then
-    echo "::error::App tự thoát ở lần mở $run"
-    grep -E -A40 "Gplx *: App dừng|FATAL EXCEPTION|Fatal signal" "$out/logcat-$run.txt" | head -80 || true
-    failed=1
-    break
-  fi
-  echo "Lần mở $run: app vẫn chạy (pid $pid)"
-  "$adb" shell am force-stop "$package"
+  if crashed "mo-lan-$run"; then exit 1; fi
+  echo "Lần mở $run: app vẫn chạy"
 done
-exit $failed
+
+step=0
+for label in "$@"; do
+  step=$((step + 1))
+  if [ "$label" = '<' ]; then
+    "$adb" shell input keyevent BACK
+    sleep 3
+    continue
+  fi
+  "$adb" shell uiautomator dump /sdcard/ui.xml >/dev/null
+  at=$("$adb" exec-out cat /sdcard/ui.xml | python3 -c '
+import re, sys, xml.etree.ElementTree as tree
+for node in tree.fromstring(sys.stdin.buffer.read()).iter("node"):
+    if sys.argv[1] in (node.get("text", "") + node.get("content-desc", "")).split("\n"):
+        x1, y1, x2, y2 = map(int, re.findall(r"\d+", node.get("bounds")))
+        print((x1 + x2) // 2, (y1 + y2) // 2)
+        break
+' "$label")
+  if [ -z "$at" ]; then
+    echo "::error::Không thấy nút $label"
+    exit 1
+  fi
+  # shellcheck disable=SC2086
+  "$adb" shell input tap $at
+  sleep "${TAP_WAIT:-15}"
+  "$adb" exec-out screencap -p >"$out/nut-$step.png"
+  if crashed "nut-$step"; then exit 1; fi
+  echo "Bấm $label: app vẫn chạy"
+done

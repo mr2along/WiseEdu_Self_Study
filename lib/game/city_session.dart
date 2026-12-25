@@ -278,6 +278,7 @@ class Walker {
       ? Offset(road.at + _across, along)
       : Offset(along, road.at + _across);
   bool get onRoad => _across.abs() < road.half;
+  bool get walking => _t > 0;
 
   void step(double dt, Car car) {
     if (_wait > 0) {
@@ -673,6 +674,12 @@ class CitySession extends DriveSession {
 
   @override
   void paintScene(Scene scene) => CityView.paint(scene, this);
+
+  @override
+  void paintWorld(Scene scene) => CityView.paintWorld(scene);
+
+  @override
+  String get worldName => 'city';
 
   @override
   void paintMap(Canvas canvas, Size size) =>

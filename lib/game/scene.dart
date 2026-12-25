@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'dart:ui';
 
 import 'geometry.dart';
+import 'world_recorder.dart';
 
 class V3 {
   const V3(this.x, this.y, this.z);
@@ -54,6 +55,7 @@ class Scene {
     this.camera, {
     this.fogStart = 55,
     this.fogEnd = 175,
+    this.recorder,
   }) : _cy = cos(camera.yaw),
        _sy = sin(camera.yaw),
        _cp = cos(camera.pitch),
@@ -67,6 +69,9 @@ class Scene {
   final double fogStart;
   final double fogEnd;
   double get viewDistance => fogEnd - 5;
+
+  /// Khác null khi đang ghi cảnh tĩnh thay vì vẽ.
+  final WorldRecorder? recorder;
 
   final Canvas canvas;
   final Size size;
@@ -92,11 +97,13 @@ class Scene {
       ..add(f * _cp - dz * _sp);
   }
 
-  double distanceTo(Offset p) =>
-      sqrt(pow(p.dx - camera.x, 2) + pow(p.dy - camera.y, 2));
+  double distanceTo(Offset p) => recorder != null
+      ? 0
+      : sqrt(pow(p.dx - camera.x, 2) + pow(p.dy - camera.y, 2));
 
   /// Vật tròn bán kính [radius] có thể nằm trong khung hình hay không.
   bool visible(Offset p, double radius, [double? maxDistance]) {
+    if (recorder != null) return true;
     final reach = maxDistance ?? viewDistance;
     final dx = p.dx - camera.x, dy = p.dy - camera.y;
     if (dx * dx + dy * dy > reach * reach) return false;
@@ -110,6 +117,7 @@ class Scene {
   double get horizon => size.height / 2 - focal * tan(camera.pitch);
 
   void sky(int ground) {
+    if (recorder != null) return;
     final horizon = this.horizon;
     final rect = Offset.zero & size;
     canvas.drawRect(rect, Paint()..color = Color(ground));
@@ -137,6 +145,7 @@ class Scene {
 
   /// Vẽ đa giác lồi. [cull] bỏ mặt quay lưng về máy quay.
   void face(List<V3> points, int color, {bool cull = true}) {
+    if (recorder case final recorder?) return recorder.face(points, color);
     _in.clear();
     for (final p in points) {
       _toCamera(p);
@@ -222,6 +231,7 @@ class Scene {
 
   /// Hình phẳng luôn quay về máy quay, đơn vị vẽ là mét, y hướng xuống.
   void sprite(V3 at, void Function(Canvas canvas) draw) {
+    if (recorder != null) return;
     _in.clear();
     _toCamera(at);
     final z = _in[2];
