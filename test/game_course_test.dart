@@ -100,12 +100,56 @@ void main() {
   test('không thắt dây, không xi nhan khi xuất phát bị trừ 10 điểm', () {
     final session = exam();
     final driver = AutoDriver(session);
-    session.car.shift(1);
+    session.car
+      ..engine = true
+      ..handbrake = false
+      ..shift(1);
     driver.follow(const [
       Offset(0, -6),
       Offset(0, 50),
     ], until: () => session.car.frontPoint.dy > 10);
     expect(session.score, 90, reason: _log(session));
+  });
+
+  test('chưa khởi động máy hoặc chưa nhả phanh tay thì xe không đi', () {
+    final session = exam();
+    final car = session.car
+      ..belt = true
+      ..shift(1);
+    void gas() {
+      for (var i = 0; i < 60; i++) {
+        car.throttle = 1;
+        session.step(1 / 60);
+      }
+    }
+
+    gas();
+    expect(car.speed, 0);
+    expect(car.rpm, 0);
+    car.toggleEngine();
+    gas();
+    expect(car.speed, 0);
+    car.handbrake = false;
+    gas();
+    expect(car.speed, greaterThan(1));
+    car.toggleEngine();
+    expect(car.engine, isTrue, reason: 'đang chạy thì không tắt máy');
+  });
+
+  test('kích thước sân theo QCVN 15:2026/BCA', () {
+    expect(Course.slopeTop - Course.slopeFoot, 15);
+    expect(Course.slopeHeight / 15, closeTo(0.1, 1e-9));
+    expect(Course.slopeStop - Course.slopeFoot, greaterThanOrEqualTo(6));
+    expect(Course.slopeEnd - Course.slopeTop, 10);
+    final tracks = lessonOf(LessonKind.tracks);
+    expect(
+      tracks.begin.center.dy - tracks.end.center.dy,
+      closeTo(2 * Car.length, 1e-9),
+    );
+    // Mép ngoài của ray gần nhất ở 23,46.
+    expect(Course.railStop - 23.46, greaterThanOrEqualTo(5));
+    expect(Course.gearDown - Course.gearUp, 25);
+    expect(lessonOf(LessonKind.gears).end.center.dy - Course.gearDown, 25);
   });
 
   test('quá 30 giây chưa xuất phát là trượt', () {

@@ -74,7 +74,7 @@ class Lesson {
 }
 
 /// Sân sa hình minh họa. Kích thước từng hình tính theo xe [Car] bằng công
-/// thức của QCVN 15:2026/BCA; thứ tự và vị trí các bài mỗi sân mỗi khác.
+/// thức của QCVN 15:2026/BCA (giống QCVN 40:2024/BGTVT); thứ tự và vị trí các bài mỗi sân mỗi khác.
 abstract final class Course {
   static const a = Car.length;
   static const b = Car.width;
@@ -85,11 +85,12 @@ abstract final class Course {
   static const innerRadius = outerRadius - laneWidth;
   static const _bend = (outerRadius + innerRadius) / 2;
 
+  // Dốc lên 15 m, cao 10 %, đỉnh dài 10 m, vạch dừng cách chân dốc trên 6 m.
   static const slopeFoot = 45.0;
   static const slopeStop = 53.0;
   static const slopeTop = 60.0;
-  static const slopeEnd = 66.0;
-  static const slopeBottom = 81.0;
+  static const slopeEnd = 70.0;
+  static const slopeBottom = 85.0;
   static const slopeHeight = 1.5;
 
   // Vệt bánh xe: rộng 0,4 m, dài bằng xe.
@@ -101,7 +102,9 @@ abstract final class Course {
   static const _lane4 = 95.87;
   static const _half = laneWidth / 2;
   static const _corner = 21.0;
-  static const _lane4b = _lane4 - 1.5 * a;
+
+  /// Hai góc vuông cách nhau 2a, tính giữa hai làn.
+  static const _lane4b = _lane4 - 2 * a;
   static const _roadC = _lane4b;
 
   static const junctionY = _roadC;
@@ -168,7 +171,9 @@ abstract final class Course {
   }
 
   static const lightY = _roadC - 5;
-  static const railStop = 26.0;
+
+  /// Ray ngoài cùng ở 23,4; vạch dừng phải cách ít nhất 5 m.
+  static const railStop = 28.5;
   static const gearUp = 15.0;
   static const gearDown = 40.0;
 
@@ -280,16 +285,16 @@ abstract final class Course {
 
   /// Vị trí đầu xe và hướng khi luyện riêng từng bài.
   static (Offset, double) spawn(int number) => switch (number) {
-    1 => (const Offset(0, -1), north),
-    2 => (const Offset(0, 14), north),
-    3 => (const Offset(0, 40), north),
+    1 => (const Offset(1.75, -1), north),
+    2 => (const Offset(1.75, 14), north),
+    3 => (const Offset(1.75, 40), north),
     4 => (const Offset(7, _lane4), east),
     5 => (const Offset(37, _roadC - 2), east),
     6 => (const Offset(_entryX, 76), south),
     7 => (const Offset(40.6, 56), south),
     8 => (const Offset(40.6, 34.5), south),
-    9 => (const Offset(37, -20.5), west),
-    10 => (const Offset(-23.5, -4), north),
-    _ => (const Offset(-23.5, 76), north),
+    9 => (const Offset(37, -18.75), west),
+    10 => (const Offset(-21.75, -4), north),
+    _ => (const Offset(-21.75, 76), north),
   };
 }

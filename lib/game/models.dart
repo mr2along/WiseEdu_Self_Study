@@ -573,3 +573,92 @@ void paintTrafficLight(Scene scene, V3 at, int lit) {
     }
   });
 }
+
+/// Biển báo dùng trong sân sát hạch.
+enum RoadSign { stop, walk, slopeUp, slopeDown, signal, right, park, railway }
+
+void paintRoadSign(Scene scene, Offset at, Offset travel, RoadSign kind) {
+  if (scene.recorder case final r?) {
+    return r.prop('sign', [
+      at.dx,
+      at.dy,
+      WorldRecorder.facing(travel),
+      kind.name,
+    ]);
+  }
+  Paint fill(int color) => Paint()..color = Color(color);
+  scene.sprite(V3.ground(at), (c) {
+    c
+      ..drawRect(const Rect.fromLTRB(-0.04, -2.1, 0.04, 0), fill(0xFF8C9196))
+      ..translate(0, -2.4);
+    void polygon(int sides, double radius, double from, int color) =>
+        c.drawPath(
+          Path()..addPolygon([
+            for (var i = 0; i < sides; i++)
+              unit(from + 2 * pi * i / sides) * radius,
+          ], true),
+          fill(color),
+        );
+    void warning() {
+      polygon(3, 0.55, -pi / 2, 0xFFD02A20);
+      polygon(3, 0.4, -pi / 2, 0xFFF9C531);
+    }
+
+    const ink = 0xFF15181B;
+    switch (kind) {
+      case RoadSign.stop:
+        polygon(8, 0.45, pi / 8, 0xFFFFFFFF);
+        polygon(8, 0.41, pi / 8, 0xFFC81E1E);
+        label(c, 'STOP', Offset.zero, 0.26, const Color(0xFFFFFFFF));
+      case RoadSign.walk:
+        warning();
+        c
+          ..drawCircle(const Offset(0, -0.15), 0.05, fill(ink))
+          ..drawRect(const Rect.fromLTRB(-0.04, -0.1, 0.04, 0.17), fill(ink));
+      case RoadSign.slopeUp || RoadSign.slopeDown:
+        warning();
+        final s = kind == RoadSign.slopeUp ? 1.0 : -1.0;
+        c.drawPath(
+          Path()..addPolygon([
+            Offset(-0.2 * s, 0.15),
+            Offset(0.2 * s, 0.15),
+            Offset(0.2 * s, -0.04),
+          ], true),
+          fill(ink),
+        );
+      case RoadSign.signal:
+        warning();
+        for (final (y, color) in const [
+          (-0.13, 0xFFD02A20),
+          (0.0, 0xFFE8901A),
+          (0.13, 0xFF1F8A4C),
+        ]) {
+          c.drawCircle(Offset(0, y), 0.055, fill(color));
+        }
+      case RoadSign.railway:
+        warning();
+        c.drawRect(const Rect.fromLTRB(-0.17, -0.04, 0.17, 0.14), fill(ink));
+      case RoadSign.right:
+        c
+          ..drawCircle(Offset.zero, 0.42, fill(0xFF0B57A4))
+          ..drawRect(
+            const Rect.fromLTRB(-0.25, -0.05, 0.08, 0.05),
+            fill(0xFFFFFFFF),
+          )
+          ..drawPath(
+            Path()..addPolygon(const [
+              Offset(0.05, -0.17),
+              Offset(0.28, 0),
+              Offset(0.05, 0.17),
+            ], true),
+            fill(0xFFFFFFFF),
+          );
+      case RoadSign.park:
+        c.drawRect(
+          const Rect.fromLTRB(-0.38, -0.38, 0.38, 0.38),
+          fill(0xFF0B57A4),
+        );
+        label(c, 'P', Offset.zero, 0.62, const Color(0xFFFFFFFF));
+    }
+  });
+}

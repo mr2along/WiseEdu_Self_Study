@@ -68,6 +68,8 @@ void main() {
       () => CourseSession(transmission: Transmission.automatic),
     );
     await tester.tap(find.text('Thắt dây'));
+    await tester.tap(find.byTooltip('Khởi động máy'));
+    await tester.tap(find.byTooltip('Nhả phanh tay'));
     await tester.tap(find.byTooltip('Xi nhan trái'));
     await tester.tap(find.text('D'));
     await tester.pump();

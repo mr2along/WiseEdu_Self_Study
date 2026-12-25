@@ -56,6 +56,8 @@ class Car {
   Signal signal = Signal.none;
   bool hazard = false;
   bool belt = false;
+  bool engine = true;
+  bool handbrake = false;
 
   /// Độ dốc theo hướng đầu xe, dương khi lên dốc.
   double grade = 0;
@@ -77,7 +79,7 @@ class Car {
   };
 
   double get rpm {
-    if (stalled) return 0;
+    if (stalled || !engine) return 0;
     if (!isManual) return 800 + throttle * 1400 + min(kmh, 60) * 20;
     final ratio = gear == 0 ? 0.0 : _rpmPerKmh[gear.abs()];
     return max(800 + throttle * 900, kmh * ratio + throttle * 200);
@@ -115,8 +117,14 @@ class Car {
     speed = steer = throttle = brake = grade = 0;
     gear = 0;
     signal = Signal.none;
-    hazard = false;
+    hazard = handbrake = false;
+    engine = true;
     _stallTimer = _lugging = 0;
+  }
+
+  /// Chỉ tắt máy khi xe đã dừng.
+  void toggleEngine() {
+    if (!engine || stopped) engine = !engine;
   }
 
   /// Chỉ cho đổi giữa tiến và lùi khi xe gần như đứng yên.
@@ -135,7 +143,7 @@ class Car {
     _checkStall(dt);
 
     var force = -9.8 * grade / sqrt(1 + grade * grade);
-    if (gear != 0 && !stalled) {
+    if (gear != 0 && !stalled && engine) {
       final sign = gear.sign;
       final along = speed * sign;
       final strength = isManual ? _gearForce[gear.abs()] : 3.0;
@@ -150,7 +158,10 @@ class Car {
     }
 
     final resist =
-        brake * 7 + (throttle > 0.02 ? 0.05 : 0.2) + 0.06 * speed.abs();
+        brake * 7 +
+        (handbrake ? 6 : 0) +
+        (throttle > 0.02 ? 0.05 : 0.2) +
+        0.06 * speed.abs();
     final next = speed + force * dt;
     if (next.abs() <= resist * dt) {
       speed = 0;

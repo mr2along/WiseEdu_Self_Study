@@ -1,7 +1,7 @@
 // Dựng phần đứng yên của cảnh từ dữ liệu app gửi sang.
 import * as THREE from 'three';
 import { asphalt, concrete, crops, grass, groundMaterial, noise, normals } from './textures.js';
-import { addHouses, addPlants, addSigns } from './props.js';
+import { addHouses, addPlants, addRoadText, addSigns } from './props.js';
 import { std } from './mesh.js';
 
 /** Màu trong bản vẽ nhẹ ứng với loại bề mặt nào. */
@@ -137,6 +137,7 @@ export function buildWorld(world, quality) {
   addPlants(root, world.props, quality);
   addHouses(root, world.props);
   addSigns(root, world.props);
+  addRoadText(root, world.props);
   root.traverse((o) => {
     o.matrixAutoUpdate = false;
     o.updateMatrix();

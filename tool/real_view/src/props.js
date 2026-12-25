@@ -126,7 +126,7 @@ function barkMaterial(tone, tint) {
 
 export function addPlants(root, props, quality) {
   const bark = barkMaterial(150, 0x9a8268), leaves = [leafTexture(11), leafTexture(12)];
-  const cards = quality > 1 ? 34 : 20;
+  const cards = quality > 1 ? 34 : 20, lime = std(0xeeeee8, 0.9);
   // Mô hình cây cao 1 đơn vị rồi phóng theo chiều cao thật.
   const trees = [0xb9d98a, 0xa2c676].map((color, k) => {
     const leaf = leafMaterial(leaves[k], color), batch = new Batch()
@@ -134,6 +134,8 @@ export function addPlants(root, props, quality) {
       .add(bark, limb([[0, 0, 0.3], [0.08, 0.04, 0.45], [0.18, 0.06, 0.6]], 0.016, 0.006, 5))
       .add(bark, limb([[0, 0, 0.36], [-0.07, -0.05, 0.5], [-0.16, -0.1, 0.66]], 0.015, 0.006, 5))
 ;
+    // Gốc cây quét vôi trắng.
+    batch.add(lime, new THREE.CylinderGeometry(0.0285, 0.0325, 0.17, 10, 1, true).rotateX(Math.PI / 2).translate(0.004, 0.003, 0.085));
     for (const g of canopy(cards * 2, 0.7, 40 + k * 20)) batch.add(leaf, g);
     return batch.build();
   });
@@ -469,6 +471,22 @@ export function addSigns(root, props) {
     for (const z of [6.2, 6.9]) batch.add(steel, new THREE.CylinderGeometry(0.09, 0.09, 11.5, 10).translate(0, 0, z), { matrix: m });
     sheet(m, plate([[name, 104], [text, 70]], 768, 256, '#0f6b3c'), 0, 6.5, 7.8, 2.6);
   }
+  const faces = new Map();
+  for (const [x, y, facing, kind] of props.sign ?? []) {
+    if (!faces.has(kind)) faces.set(kind, roadSign(kind));
+    const m = at(x, y, facing);
+    post(m, 0, 0, 2.7);
+    batch.add(faces.get(kind), quad([0.06, -0.45, 1.95], [0.06, 0.45, 1.95], [0.06, 0.45, 2.85], [0.06, -0.45, 2.85]), { matrix: m });
+  }
+  // Lan can dốc: hai thanh ngang, cột cách nhau khoảng 1,7 m.
+  const white = std(0xf1f1ec, 0.55, 0.1);
+  for (const [ax, ay, az, bx, by, bz] of props.rail ?? []) {
+    for (const h of [0.5, 0.9]) batch.add(white, limb([[ax, ay, az + h], [bx, by, bz + h]], 0.035, 0.035, 8));
+    for (let i = 0; i < 3; i++) {
+      const t = i / 3, x = ax + (bx - ax) * t, y = ay + (by - ay) * t, z = az + (bz - az) * t;
+      batch.add(white, limb([[x, y, z - 0.1], [x, y, z + 0.93]], 0.03, 0.03, 8));
+    }
+  }
   const lamp = std(0xf3f0e4, 0.3);
   for (const [x, y, ax, ay, h] of props.pole ?? []) {
     const m = at(x, y, Math.atan2(ay, ax)), arm = Math.hypot(ax, ay);
@@ -478,6 +496,93 @@ export function addSigns(root, props) {
     batch.add(lamp, new THREE.BoxGeometry(0.6, 0.2, 0.03).translate(arm + 0.2, 0, h + 0.4), { matrix: m });
   }
   root.add(batch.build());
+}
+
+/** Mặt biển báo, vẽ theo hình dạng và màu của quy chuẩn báo hiệu đường bộ. */
+function roadSign(kind) {
+  const [c, g] = canvas(256);
+  g.clearRect(0, 0, 256, 256);
+  g.translate(128, 128);
+  const shape = (points, color) => {
+    g.fillStyle = color;
+    g.beginPath();
+    points.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
+    g.fill();
+  };
+  const polygon = (n, r, from, color, cy = 0) => shape(Array.from({ length: n }, (_, i) => [Math.cos(from + (i * 2 * Math.PI) / n) * r, cy + Math.sin(from + (i * 2 * Math.PI) / n) * r]), color);
+  const disc = (x, y, r, color) => { g.fillStyle = color; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
+  const text = (value, size) => {
+    g.fillStyle = '#fff';
+    g.font = `800 ${size}px ${FONT}`;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText(value, 0, size * 0.05);
+  };
+  const ink = '#15181b';
+  if (kind === 'stop') {
+    polygon(8, 126, Math.PI / 8, '#fff');
+    polygon(8, 116, Math.PI / 8, '#c81e1e');
+    text('STOP', 76);
+  } else if (kind === 'right') {
+    disc(0, 0, 120, '#fff');
+    disc(0, 0, 112, '#0b57a4');
+    shape([[-68, -14], [18, -14], [18, 14], [-68, 14]], '#fff');
+    shape([[10, -48], [76, 0], [10, 48]], '#fff');
+  } else if (kind === 'park') {
+    shape([[-116, -116], [116, -116], [116, 116], [-116, 116]], '#0b57a4');
+    text('P', 190);
+  } else {
+    polygon(3, 142, -Math.PI / 2, '#d02a20', 26);
+    polygon(3, 104, -Math.PI / 2, '#f9c531', 26);
+    if (kind === 'walk') {
+      disc(0, -26, 11, ink);
+      g.strokeStyle = ink;
+      g.lineWidth = 11;
+      g.lineCap = 'round';
+      for (const [a, b, x, y] of [[0, -10, 0, 26], [0, 26, -17, 62], [0, 26, 18, 60], [0, -4, -20, 18], [0, -4, 20, 14]]) {
+        g.beginPath(); g.moveTo(a, b); g.lineTo(x, y); g.stroke();
+      }
+    } else if (kind === 'signal') {
+      disc(0, -20, 14, '#d02a20');
+      disc(0, 16, 14, '#e8901a');
+      disc(0, 52, 14, '#1f8a4c');
+    } else if (kind === 'railway') {
+      shape([[-46, 0], [20, 0], [20, 44], [-46, 44]], ink);
+      shape([[20, 16], [50, 16], [50, 44], [20, 44]], ink);
+      shape([[30, -10], [42, -10], [42, 18], [30, 18]], ink);
+      for (const x of [-30, 0, 34]) disc(x, 52, 11, ink);
+    } else {
+      const s = kind === 'slopeUp' ? 1 : -1;
+      shape([[-54 * s, 62], [54 * s, 62], [54 * s, 10]], ink);
+      g.fillStyle = ink;
+      g.font = `800 34px ${FONT}`;
+      g.textAlign = 'center';
+      g.fillText('10%', -8 * s, 4);
+    }
+  }
+  return new THREE.MeshStandardMaterial({ map: texture(c, { repeat: false }), alphaTest: 0.5, roughness: 0.42, side: THREE.DoubleSide });
+}
+
+/** Chữ sơn trên mặt đường, đọc được theo hướng xe chạy. */
+export function addRoadText(root, props) {
+  for (const [x, y, direction, value, width] of props.text ?? []) {
+    const [c, g] = canvas(1024, 256);
+    g.clearRect(0, 0, 1024, 256);
+    g.fillStyle = '#f4f4ee';
+    g.font = `800 190px ${FONT}`;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText(value, 512, 136, 1000);
+    const material = new THREE.MeshStandardMaterial({ map: texture(c, { repeat: false }), transparent: true, depthWrite: false, roughness: 0.7 });
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, 1.9).rotateZ(direction - Math.PI / 2), material);
+    mesh.position.set(x, y, 0);
+    // Vẽ ngay sau các lớp mặt đất, trước mọi vật đứng.
+    material.transparent = false;
+    material.alphaTest = 0.35;
+    mesh.renderOrder = -20;
+    mesh.receiveShadow = true;
+    root.add(mesh);
+  }
 }
 
 /** Cột đèn tín hiệu, trả về hàm đổi màu đang sáng. */

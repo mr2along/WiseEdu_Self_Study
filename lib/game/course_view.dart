@@ -116,13 +116,22 @@ abstract final class CourseView {
 
   static final List<(Offset, double)> _trees = () {
     final random = Random(7);
-    final spots = <(Offset, double)>[];
-    for (var i = 0; i < 700 && spots.length < 150; i++) {
+    final spots = <(Offset, double)>[
+      // Hàng cây dọc đường xuất phát, đường thay đổi số và đường sắt.
+      for (var y = 3.0; y < 86; y += 9) (Offset(8.6, y), 5.6 + y % 4 * 0.3),
+      for (var y = -20.0; y < 106; y += 9) (Offset(-31.5, y), 5.4),
+      for (var x = -12.0; x < 40; x += 9) (Offset(x, -30), 5.4),
+    ];
+    for (var i = 0; i < 700 && spots.length < 120; i++) {
       final p = Offset(
         random.nextDouble() * 190 - 70,
         random.nextDouble() * 220 - 60,
       );
-      if (Course.region.outside(p) > 5 && Course.wrongWay.outside(p) > 4) {
+      if (Course.region.outside(p) > 5 &&
+          Course.wrongWay.outside(p) > 4 &&
+          !const Rect.fromLTRB(-18, 2, -5, 26).contains(p) &&
+          !const Rect.fromLTRB(-60, 112, 100, 145).contains(p) &&
+          !const Rect.fromLTRB(-60, -40, -34, 120).contains(p)) {
         spots.add((p, 4 + random.nextDouble() * 3));
       }
     }
@@ -161,7 +170,9 @@ abstract final class CourseView {
     for (final tile in _tiles) {
       final mid = (tile[0] + tile[2]) / 2;
       // Dốc vẽ riêng ở cuối vì cao hơn mặt sân.
-      if (mid.dx.abs() < 4 && mid.dy > 44 && mid.dy < 82) continue;
+      if (mid.dx.abs() < 4 && mid.dy > 44 && mid.dy < Course.slopeBottom + 1) {
+        continue;
+      }
       if (scene.visible(mid, 6)) scene.ground(tile, _asphalt);
     }
     _markings(scene);
@@ -192,9 +203,147 @@ abstract final class CourseView {
         ),
       );
     }
+    for (final (at, direction, kind) in _signs) {
+      if (scene.visible(at, 1, 90)) {
+        scene.object(
+          scene.distanceTo(at),
+          () => paintRoadSign(scene, at, unit(direction), kind),
+        );
+      }
+    }
+    _surroundings(scene);
     _plate(scene, const Offset(-19, Course.gearUp), 'TĂNG SỐ');
     _plate(scene, const Offset(-19, Course.gearDown), 'GIẢM SỐ');
     if (scene.recorder != null) scene.paintObjects();
+  }
+
+  /// Biển báo quy định cho từng bài.
+  static const _signs = [
+    (Offset(4.6, 27), north, RoadSign.walk),
+    (Offset(4.6, 30.3), north, RoadSign.stop),
+    (Offset(4.8, 44.6), north, RoadSign.slopeUp),
+    (Offset(4.8, Course.slopeStop), north, RoadSign.stop),
+    (Offset(4.8, Course.slopeEnd - 1), north, RoadSign.slopeDown),
+    (Offset(43, Course.junctionY - 5), east, RoadSign.signal),
+    (Offset(50.5, Course.junctionY - 5), east, RoadSign.right),
+    (Offset(37, 48.5), south, RoadSign.park),
+    (Offset(37, 26.5), south, RoadSign.park),
+    (Offset(31, -16), west, RoadSign.railway),
+    (Offset(Course.railStop, -16), west, RoadSign.stop),
+  ];
+
+  /// Tường bao, cột đèn, lan can dốc và nhà cửa quanh sân.
+  static void _surroundings(Scene scene) {
+    const wall = Rect.fromLTRB(-36, -34, 92, 118);
+    for (final (a, b) in [
+      (wall.topLeft, wall.topRight),
+      (wall.topRight, wall.bottomRight),
+      (wall.bottomRight, wall.bottomLeft),
+      (wall.bottomLeft, wall.topLeft),
+    ]) {
+      final count = ((b - a).distance / 8).round();
+      for (var i = 0; i < count; i++) {
+        final p = Offset.lerp(a, b, i / count)!;
+        final q = Offset.lerp(a, b, (i + 1) / count)!;
+        final mid = (p + q) / 2;
+        if (!scene.visible(mid, 5)) continue;
+        scene.object(
+          scene.distanceTo(mid),
+          () => scene.face(
+            [V3.ground(p), V3.ground(q), V3.ground(q, 1.8), V3.ground(p, 1.8)],
+            0xFFDAD7CD,
+            cull: false,
+          ),
+        );
+      }
+    }
+    for (final (at, arm) in const [
+      (Offset(-6, 8), Offset(1.4, 0)),
+      (Offset(-6, 40), Offset(1.4, 0)),
+      (Offset(-6, 88), Offset(1.4, 0)),
+      (Offset(-29, 20), Offset(1.4, 0)),
+      (Offset(-29, 70), Offset(1.4, 0)),
+      (Offset(48, 40), Offset(-1.4, 0)),
+      (Offset(48, 0), Offset(-1.4, 0)),
+      (Offset(10, -27), Offset(0, 1.4)),
+    ]) {
+      if (scene.visible(at, 3)) {
+        scene.object(
+          scene.distanceTo(at),
+          () => paintPole(scene, at, arm, 7.5),
+        );
+      }
+    }
+    _rails(scene);
+    final recorder = scene.recorder;
+    if (recorder == null) return;
+    // Nhà ngoài tường và nhà điều hành, chỉ dựng ở đồ họa chân thật.
+    const colors = [0xE9DCC3, 0xDDE3E4, 0xE6C9A8, 0xCFDDC9, 0xD7B9A6];
+    for (var i = 0; i < 15; i++) {
+      recorder
+        ..prop('house', [
+          -30.0 + i * 8,
+          132.0,
+          south,
+          7.6,
+          11.0,
+          2 + i * 7 % 3,
+          colors[i % 5],
+          i % 4,
+        ])
+        ..prop('house', [
+          -50.0,
+          -26.0 + i * 9,
+          east,
+          8.4,
+          11.0,
+          2 + i * 5 % 3,
+          colors[(i + 2) % 5],
+          (i + 1) % 4,
+        ]);
+    }
+    recorder.prop('house', [-12.5, 14.0, east, 15.0, 7.0, 2, 0xEDE6DA, 2]);
+  }
+
+  /// Lan can hai bên dốc.
+  static void _rails(Scene scene) {
+    const stops = [
+      Course.slopeFoot + 2,
+      50.0,
+      55.0,
+      Course.slopeTop,
+      65.0,
+      Course.slopeEnd,
+      75.0,
+      Course.slopeBottom - 2,
+    ];
+    for (final x in const [-4.05, 4.05]) {
+      for (var i = 0; i < stops.length - 1; i++) {
+        final a = Offset(x, stops[i]), b = Offset(x, stops[i + 1]);
+        final za = Course.height(Offset(0, a.dy));
+        final zb = Course.height(Offset(0, b.dy));
+        if (scene.recorder case final recorder?) {
+          recorder.prop('rail', [a.dx, a.dy, za, b.dx, b.dy, zb]);
+          continue;
+        }
+        final mid = (a + b) / 2;
+        if (!scene.visible(mid, 3)) continue;
+        scene.object(scene.distanceTo(mid), () {
+          for (final h in const [0.45, 0.85]) {
+            scene.face(
+              [
+                V3.ground(a, za + h),
+                V3.ground(b, zb + h),
+                V3.ground(b, zb + h + 0.07),
+                V3.ground(a, za + h + 0.07),
+              ],
+              _white,
+              cull: false,
+            );
+          }
+        });
+      }
+    }
   }
 
   static const _short = {
@@ -280,23 +429,53 @@ abstract final class CourseView {
     }
   }
 
+  /// Mũi tên sơn trên mặt đường, dài 3 m.
+  static void _arrow(
+    Scene scene,
+    Offset at,
+    double direction, {
+    required bool turn,
+  }) {
+    if (!scene.visible(at, 2, 90)) return;
+    final d = unit(direction), n = leftOf(d);
+    void shape(List<(double, double)> points) => scene.ground([
+      for (final (forward, left) in points) at + d * forward + n * left,
+    ], _white);
+    if (turn) {
+      shape(const [(-1.5, 0.08), (-1.5, -0.08), (0.6, -0.08), (0.6, 0.08)]);
+      shape(const [(0.6, 0.08), (0.6, -0.55), (0.76, -0.55), (0.76, 0.08)]);
+      shape(const [(0.25, -0.55), (0.68, -1.05), (1.1, -0.55)]);
+    } else {
+      shape(const [(-1.5, 0.08), (-1.5, -0.08), (0.5, -0.08), (0.5, 0.08)]);
+      shape(const [(0.5, 0.35), (0.5, -0.35), (1.5, 0)]);
+    }
+  }
+
   static void _markings(Scene scene) {
     const lessons = Course.lessons;
-    // Vạch xuất phát và vạch kết thúc kẻ ô.
-    for (final gate in [lessons[0].begin, lessons[10].end]) {
-      if (!scene.visible(gate.center, 4, 90)) continue;
-      for (var i = 0; i < 14; i++) {
-        for (var j = 0; j < 2; j++) {
-          final x = gate.center.dx - 3.5 + i * 0.5,
-              y = gate.center.dy + j * 0.5;
-          scene.ground([
-            Offset(x, y),
-            Offset(x + 0.5, y),
-            Offset(x + 0.5, y + 0.5),
-            Offset(x, y + 0.5),
-          ], (i + j).isEven ? _white : 0xFF22262A);
-        }
-      }
+    for (final (gate, text) in [
+      (lessons[0].begin, 'XUẤT PHÁT'),
+      (lessons[10].end, 'KẾT THÚC'),
+    ]) {
+      _gate(scene, gate, 0.35, _white);
+      final at = gate.center + unit(gate.direction) * 1.7;
+      scene.recorder?.prop('text', [at.dx, at.dy, gate.direction, text, 6.2]);
+    }
+    // Đường hai làn: vạch giữa nét đứt và mũi tên chỉ hướng.
+    _dashes(scene, const Offset(0, 4), const Offset(0, 29));
+    _dashes(scene, const Offset(0, 36), const Offset(0, 44));
+    _dashes(scene, const Offset(33, -20.5), const Offset(29, -20.5));
+    _dashes(scene, const Offset(17, -20.5), const Offset(-18, -20.5));
+    _dashes(scene, const Offset(-23.5, -15), const Offset(-23.5, 94));
+    for (final (at, direction, turn) in const [
+      (Offset(1.75, 12), north, false),
+      (Offset(1.75, 40), north, false),
+      (Offset(43, Course.junctionY - 2), east, true),
+      (Offset(5, -18.75), west, false),
+      (Offset(-21.75, 5), north, false),
+      (Offset(-21.75, 72), north, false),
+    ]) {
+      _arrow(scene, at, direction, turn: turn);
     }
     _gate(scene, const Gate(Offset(0, 5), north, 3.5), 0.12, _yellow);
 
@@ -358,7 +537,7 @@ abstract final class CourseView {
   }
 
   static void _slope(Scene scene) {
-    if (!scene.visible(const Offset(0, 63), 22)) return;
+    if (!scene.visible(const Offset(0, 65), 24)) return;
     const points = [
       Course.slopeFoot - 1,
       Course.slopeFoot,
@@ -367,9 +546,9 @@ abstract final class CourseView {
       Course.slopeStop + 0.35,
       Course.slopeTop,
       Course.slopeEnd,
-      73.0,
+      77.0,
       Course.slopeBottom,
-      82.0,
+      Course.slopeBottom + 1,
     ];
     double z(double y) => Course.height(Offset(0, y));
     // Vẽ từ xa đến gần theo phía máy quay đang đứng.

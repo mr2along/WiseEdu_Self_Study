@@ -127,13 +127,15 @@ Lesson lessonOf(LessonKind kind) =>
     Course.lessons.firstWhere((l) => l.kind == kind);
 
 const _y4 = 95.87;
-const _y5 = _y4 - 6.6;
+const _y5 = _y4 - 2 * Car.length;
 const _bend = (Course.innerRadius + Course.outerRadius) / 2;
 const _exitX = 58 - 4 * _bend;
 
 void driveStart(AutoDriver d) {
   d.car
     ..belt = true
+    ..engine = true
+    ..handbrake = false
     ..signal = Signal.left
     ..shift(1);
   d.wait(0.5);
@@ -168,10 +170,9 @@ void driveTracks(AutoDriver d) => d.follow(
       const Offset(0, 90),
       ...arc(const Offset(5.87, 90), 5.87, pi, pi / 2),
     ],
-    // Hai góc vuông sát nhau nên đổi lái ngay giữa đoạn dọc: hai cung bán kính
-    // 3,8 m tiếp xúc nhau.
-    ...arc(const Offset(17.2, _y4 - 3.8), 3.8, pi / 2, 0.105),
-    ...arc(const Offset(24.76, _y5 + 3.6), 3.8, pi + 0.105, 3 * pi / 2),
+    // Hai góc vuông, bán kính 3,8 m, giữa hai góc xe chạy thẳng một đoạn ngắn.
+    ...arc(const Offset(17.2, _y4 - 3.8), 3.8, pi / 2, 0),
+    ...arc(const Offset(24.8, _y5 + 3.6), 3.8, pi, 3 * pi / 2),
     const Offset(37, _y5 - 0.2),
   ],
   speed: 1,

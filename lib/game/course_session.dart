@@ -130,19 +130,27 @@ class CourseSession extends DriveSession {
     return DriveStatus(
       number: current.number,
       title: current.title,
-      hint: current.kind == LessonKind.start && !car.belt
-          ? 'Bấm nút dây an toàn để bắt đầu.'
-          : current.hint,
+      hint: current.kind == LessonKind.start ? _startHint : current.hint,
       chip: chip,
       lamp: current.kind == LessonKind.junction ? lamp : null,
     );
   }
 
+  String get _startHint => !car.belt
+      ? 'Bấm nút dây an toàn để bắt đầu.'
+      : !car.engine
+      ? 'Bấm nút khởi động máy.'
+      : car.handbrake
+      ? 'Nhả phanh tay, vào số rồi bật xi nhan trái.'
+      : lesson!.hint;
+
   void _respawn() {
     final (at, heading) = Course.spawn(practice ?? 1);
     car
       ..place(at, heading)
-      ..belt = practice != null && practice != 1;
+      ..belt = practice != null && practice != 1
+      ..engine = practice != null && practice != 1
+      ..handbrake = practice == null || practice == 1;
     _lastFront = car.frontPoint;
     _lastRear = car.position;
     _resetLesson();

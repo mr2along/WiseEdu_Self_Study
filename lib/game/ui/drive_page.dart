@@ -542,6 +542,7 @@ class _DrivePageState extends State<DrivePage>
                       ),
                     if (!_car.belt) _belt(),
                     if (_car case final Truck truck) _cruise(truck),
+                    _ignition(),
                     _signals(const Size(44, 48)),
                     _car.isManual ? _gears() : _lever(),
                     _pedals(67, 112),
@@ -707,7 +708,11 @@ class _DrivePageState extends State<DrivePage>
                     )
                   else if (gauges)
                     _Dashboard(car: _car),
-                  _gears(),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: 6,
+                    children: [_ignition(), _gears()],
+                  ),
                   _pedals(pedal, 88),
                 ],
               ),
@@ -751,6 +756,33 @@ class _DrivePageState extends State<DrivePage>
         size: size,
         active: _car.signal == Signal.right,
         onPressed: () => _signal(Signal.right),
+      ),
+    ],
+  );
+
+  /// Nút khởi động máy và phanh tay.
+  Widget _ignition() => Row(
+    mainAxisSize: MainAxisSize.min,
+    spacing: 6,
+    children: [
+      PanelButton(
+        icon: Icons.power_settings_new,
+        tooltip: _car.engine ? 'Tắt máy' : 'Khởi động máy',
+        active: _car.engine,
+        onPressed: () {
+          _car.toggleEngine();
+          _hud.value++;
+        },
+      ),
+      PanelButton(
+        icon: Icons.local_parking,
+        tooltip: _car.handbrake ? 'Nhả phanh tay' : 'Kéo phanh tay',
+        active: _car.handbrake,
+        activeColor: const Color(0xFFD63A2C),
+        onPressed: () {
+          _car.handbrake = !_car.handbrake;
+          _hud.value++;
+        },
       ),
     ],
   );
