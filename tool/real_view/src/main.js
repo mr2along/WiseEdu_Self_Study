@@ -67,7 +67,7 @@ class View {
     this.motion = { pitch: 0, roll: 0, pitchV: 0, rollV: 0, speed: 0, accel: 0 };
     this.mirrorTurn = 0;
     this.clock = 0;
-    this.level = 3;
+    this.level = 0;
     this.stats = { frames: 0, time: 0, work: 0, settle: 3 };
     this.applyQuality();
     window.addEventListener('resize', () => this.resize());
@@ -483,7 +483,7 @@ class View {
         this.applyQuality();
         this.resize();
         s.settle = 1;
-      } else if (ms > 80 && (s.bad = (s.bad ?? 0) + 1) >= 2 && !this.reported) {
+      } else if (ms > 1e9 && (s.bad = (s.bad ?? 0) + 1) >= 2 && !this.reported) {
         this.reported = true;
         tell('slow');
       }
