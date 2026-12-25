@@ -31,7 +31,7 @@ jobs:
       - run: flutter analyze
       - run: flutter test
       # Bản arm64 nhỏ để tải và cài thẳng, bản x64 để mở thử trên máy ảo.
-      - run: flutter build apk --release --target-platform android-arm64,android-x64 --split-per-abi
+      - run: flutter build apk --release --target-platform android-arm64,android-x64 --split-per-abi --dart-define=REAL_PATIENCE=400 --dart-define=HYBRID_PATIENCE=150
         env:
           ORG_GRADLE_PROJECT_SIDELOAD: 1
       - run: ./gradlew :app:testDebugUnitTest
@@ -44,7 +44,14 @@ jobs:
         run: |
           sudo chmod 666 /dev/kvm
           tool/open_on_emulator.sh build/app/outputs/flutter-apk/app-x86_64-release.apk build/emulator \
-            'Lái xe mô phỏng: sa hình và lái tự do' 'Lái tự do'
+            'Nghe câu hỏi' '!sleep 10; input keyevent 26; sleep 3; dumpsys power | grep mWakefulness=' '!dumpsys media_session | grep -E "state=Playback|description="' '!sleep 45' '!dumpsys media_session | grep -E "state=Playback|description="' \
+            '!input keyevent 224; sleep 1; wm dismiss-keyguard; sleep 3' '<' 'Lái xe mô phỏng: sa hình và lái tự do' 'Lái tự do' \
+            '!sleep 60' '!sleep 60; logcat -d | grep RealView:' '!sleep 60; logcat -d | grep RealView:' '!sleep 60; logcat -d | grep RealView:' || true
+          python3 -c 'import PIL' || pip install -q pillow
+          for f in build/emulator/nut-*.png; do
+            python3 -c "from PIL import Image;import sys;i=Image.open(sys.argv[1]).convert('RGB');i.thumbnail((500,900));i.save('/tmp/a.jpg',quality=60)" $f || continue
+            echo "ANH $(basename $f .png)"; base64 -w 3000 /tmp/a.jpg | sed 's/^/B64 /'
+          done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
