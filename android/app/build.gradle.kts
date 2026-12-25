@@ -54,6 +54,12 @@ android {
         }
     }
 
+    // Bản gửi thẳng cho điện thoại: nén thư viện để file nhỏ. Google Play tự
+    // nén khi phân phối nên bản .aab không cần.
+    if (providers.gradleProperty("SIDELOAD").isPresent) {
+        packaging.jniLibs.useLegacyPackaging = true
+    }
+
     buildTypes {
         release {
             // Không có khóa thì ký bằng khóa debug để cài thử; Google Play sẽ từ chối bản này.

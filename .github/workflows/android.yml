@@ -30,10 +30,13 @@ jobs:
       - run: flutter pub get --enforce-lockfile
       - run: flutter analyze
       - run: flutter test
-      - run: flutter build apk --release
+      # Bản nhỏ cho điện thoại 64-bit, để tải và cài thẳng.
+      - run: flutter build apk --release --target-platform android-arm64 --split-per-abi
+        env:
+          ORG_GRADLE_PROJECT_SIDELOAD: 1
       - run: ./gradlew :app:testDebugUnitTest
         working-directory: android
       - uses: actions/upload-artifact@v4
         with:
           name: wiseedu-gplx-apk
-          path: build/app/outputs/flutter-apk/app-release.apk
+          path: build/app/outputs/flutter-apk/app-arm64-v8a-release.apk

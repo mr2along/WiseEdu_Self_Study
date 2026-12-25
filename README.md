@@ -76,7 +76,9 @@ flutter run
 flutter build apk --release
 ```
 
-GitHub Actions build APK cho mỗi lần push; tải file ở mục Artifacts của lần chạy.
+Bản nhỏ (khoảng 16 MB) để gửi thẳng cho điện thoại 64-bit: `ORG_GRADLE_PROJECT_SIDELOAD=1 flutter build apk --release --target-platform android-arm64 --split-per-abi`.
+
+GitHub Actions build APK nhỏ này cho mỗi lần push; tải file ở mục Artifacts của lần chạy.
 
 ## Trước khi phát hành
 
