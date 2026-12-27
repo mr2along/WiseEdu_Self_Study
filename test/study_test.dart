@@ -56,6 +56,9 @@ class _FakeSpeech extends SpeechService {
 
   @override
   Future<void> stop() async {}
+
+  @override
+  Future<void> dispose() async {}
 }
 
 class _FakeAmbient extends AmbientPlayer {

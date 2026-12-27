@@ -54,6 +54,9 @@ class ListenPlayer extends ChangeNotifier {
   void next() => _go(_index + 1);
   void previous() => _go(_index - 1);
 
+  /// Đọc lại câu đang nghe, để nghe ngay giọng vừa đổi.
+  void restart() => _go(_index);
+
   Future<void> _go(int index) async {
     if (_disposed || index < 0 || index >= questions.length) return;
     final run = ++_run;
@@ -115,7 +118,7 @@ class ListenPlayer extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _run++;
-    unawaited(speech.stop());
+    unawaited(speech.dispose());
     super.dispose();
   }
 }
