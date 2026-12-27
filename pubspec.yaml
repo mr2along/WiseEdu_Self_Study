@@ -20,6 +20,7 @@ dependencies:
   wakelock_plus: ^1.8.2
   audio_service: ^0.18.19
   audio_session: ^0.2.4
+  just_audio: ^0.10.6
 
 dev_dependencies:
   flutter_test:
@@ -34,3 +35,4 @@ flutter:
     - assets/questions/
     - assets/questions/images/
     - assets/signs/
+    - assets/audio/

@@ -1,8 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gplx_tuhoc/data/ambient.dart';
 import 'package:gplx_tuhoc/data/app_state.dart';
 import 'package:gplx_tuhoc/data/models.dart';
 import 'package:gplx_tuhoc/data/question_bank.dart';
 import 'package:gplx_tuhoc/services/ads_service.dart';
+import 'package:gplx_tuhoc/services/ambient_player.dart';
 import 'package:gplx_tuhoc/services/listen_player.dart';
 import 'package:gplx_tuhoc/services/pro_service.dart';
 import 'package:gplx_tuhoc/services/services.dart';
@@ -10,6 +12,7 @@ import 'package:gplx_tuhoc/services/speech_service.dart';
 import 'package:gplx_tuhoc/study/study_plan.dart';
 import 'package:gplx_tuhoc/ui/auto_study_page.dart';
 import 'package:gplx_tuhoc/ui/listen_page.dart';
+import 'package:gplx_tuhoc/ui/practice_page.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -53,6 +56,23 @@ class _FakeSpeech extends SpeechService {
 
   @override
   Future<void> stop() async {}
+}
+
+class _FakeAmbient extends AmbientPlayer {
+  AmbientSound? playing;
+  bool disposed = false;
+
+  @override
+  Future<bool> play(AmbientSound sound, double volume) async {
+    playing = sound;
+    return true;
+  }
+
+  @override
+  Future<void> pause() async => playing = null;
+
+  @override
+  Future<void> dispose() async => disposed = true;
 }
 
 void main() {
@@ -272,5 +292,74 @@ void main() {
     expect(speech.spoken.first, 'Nội dung câu 2');
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
+  });
+
+  test('tỉ lệ nhớ tính theo âm nền lúc học, chỉ từ hôm sau', () async {
+    final state = await _state(2);
+    final [a, b] = state.questions;
+    state.ambient = AmbientSound.pink;
+    state.recordAnswer(a, 0);
+    state.recordAnswer(a, 1);
+    state.ambient = AmbientSound.off;
+    state.recordAnswer(b, 0);
+    expect(state.recallWith(AmbientSound.pink).total, 0);
+
+    _today = DateTime(2027, 1, 2);
+    state.recordAnswer(a, 1);
+    state.recordAnswer(a, 0);
+    state.recordAnswer(b, 0);
+    final reopened = AppState(
+      state.bank,
+      await SharedPreferences.getInstance(),
+      clock: () => _today,
+    );
+    final pink = reopened.recallWith(AmbientSound.pink);
+    expect((pink.correct, pink.total), (0, 1));
+    final off = reopened.recallWith(AmbientSound.off);
+    expect((off.correct, off.total), (1, 1));
+
+    reopened.resetProgress();
+    expect(reopened.recallWith(AmbientSound.off).total, 0);
+  });
+
+  testWidgets('âm nền mặc định tắt, dừng khi rời app và khi đóng trang', (
+    tester,
+  ) async {
+    final player = _FakeAmbient();
+    AmbientPlayer.create = () => player;
+    addTearDown(() => AmbientPlayer.create = AmbientPlayer.new);
+    final state = await _state(2);
+    await pumpPage(
+      tester,
+      state,
+      PracticePage(title: 'Ôn', questions: state.questions),
+    );
+    expect(player.playing, isNull);
+
+    await tester.tap(find.byTooltip('Âm nền'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(AmbientSound.pink.label).first);
+    await tester.pumpAndSettle();
+    expect(player.playing, AmbientSound.pink);
+
+    for (final s in [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(s);
+    }
+    expect(player.playing, isNull);
+    for (final s in [
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(s);
+    }
+    expect(player.playing, AmbientSound.pink);
+
+    await tester.pumpWidget(const SizedBox());
+    expect(player.disposed, isTrue);
   });
 }

@@ -8,6 +8,7 @@ import '../data/models.dart';
 import '../services/listen_background.dart';
 import '../services/listen_player.dart';
 import '../services/speech_service.dart';
+import 'ambient_button.dart';
 import 'question_view.dart';
 
 /// Nghe câu hỏi, lời tả hình và đáp án lần lượt, cả khi màn hình tắt. Nghe
@@ -93,7 +94,13 @@ class _ListenPageState extends State<ListenPage> {
     final question = _player.question;
     final playing = _player.playing;
     return Scaffold(
-      appBar: AppBar(title: const Text('Nghe câu hỏi')),
+      appBar: AppBar(
+        title: const Text('Nghe câu hỏi'),
+        actions: [
+          if (!_missingVoice)
+            AmbientButton(active: playing, background: widget.background),
+        ],
+      ),
       body: _missingVoice
           ? const Padding(
               padding: EdgeInsets.all(24),

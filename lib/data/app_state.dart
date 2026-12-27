@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../exam/exam.dart';
 import '../exam/exam_rules.dart';
 import '../study/study_plan.dart';
+import 'ambient.dart';
 import 'models.dart';
 import 'question_bank.dart';
 
@@ -55,6 +56,14 @@ class AppState extends ChangeNotifier {
         .forEach(
           (id, r) => _reviews[int.parse(id)] = Review.fromJson(r as List),
         );
+    (jsonDecode(_prefs.getString(_kStudied) ?? '{}') as Map<String, dynamic>)
+        .forEach((id, s) => _studied[int.parse(id)] = (s as List).cast<int>());
+    (jsonDecode(_prefs.getString(_kRecall) ?? '{}') as Map<String, dynamic>)
+        .forEach((name, r) {
+          final sound = AmbientSound.values.asNameMap()[name];
+          final [correct, total] = (r as List).cast<int>();
+          if (sound != null) _recall[sound] = Recall(correct, total);
+        });
     _saved.addAll((_prefs.getStringList(_kSaved) ?? []).map(int.parse));
     _exams.addAll(
       (_prefs.getStringList(_kExams) ?? []).map(
@@ -70,6 +79,10 @@ class AppState extends ChangeNotifier {
   static const _kSaved = 'saved';
   static const _kListened = 'listened';
   static const _kExams = 'exams';
+  static const _kAmbient = 'ambient';
+  static const _kAmbientVolume = 'ambient_volume';
+  static const _kStudied = 'studied';
+  static const _kRecall = 'recall';
   static const _maxExams = 50;
 
   final QuestionBank bank;
@@ -81,6 +94,10 @@ class AppState extends ChangeNotifier {
   final Map<int, bool> _answers = {};
   final Map<int, Review> _reviews = {};
   final Set<int> _saved = {};
+
+  /// Lần ôn gần nhất của từng câu: [ngày, vị trí của âm nền lúc đó].
+  final Map<int, List<int>> _studied = {};
+  final Map<AmbientSound, Recall> _recall = {};
   final List<ExamRecord> _exams = [];
 
   LicenseClass get license => _license;
@@ -124,6 +141,23 @@ class AppState extends ChangeNotifier {
   set lastListened(int? id) =>
       id == null ? _prefs.remove(_kListened) : _prefs.setInt(_kListened, id);
 
+  AmbientSound get ambient =>
+      AmbientSound.values.asNameMap()[_prefs.getString(_kAmbient)] ??
+      AmbientSound.off;
+  set ambient(AmbientSound value) {
+    _prefs.setString(_kAmbient, value.name);
+    notifyListeners();
+  }
+
+  double get ambientVolume => _prefs.getDouble(_kAmbientVolume) ?? 0.3;
+  set ambientVolume(double value) {
+    _prefs.setDouble(_kAmbientVolume, value);
+    notifyListeners();
+  }
+
+  /// Tỉ lệ nhớ của những câu đã học cùng âm nền [sound].
+  Recall recallWith(AmbientSound sound) => _recall[sound] ?? const Recall(0, 0);
+
   bool isSaved(int id) => _saved.contains(id);
 
   /// Kết quả lần trả lời gần nhất, null nếu chưa làm.
@@ -149,9 +183,24 @@ class AppState extends ChangeNotifier {
   }
 
   void recordAnswer(Question question, int choice) {
-    _record(question.id, correct: choice == question.answer);
+    final correct = choice == question.answer;
+    _trackRecall(question.id, correct: correct);
+    _record(question.id, correct: correct);
     _saveAnswers();
+    _saveRecall();
     notifyListeners();
+  }
+
+  /// Ghi câu này còn nhớ hay không cho âm nền của lần học trước. Chỉ tính lần
+  /// trả lời đầu tiên của một ngày sau đó. Bài thi thử không tính, vì câu bỏ
+  /// trống không có nghĩa là đã quên.
+  void _trackRecall(int id, {required bool correct}) {
+    final today = dayNumber(_now());
+    if (_studied[id] case [final day, final index] when day < today) {
+      final sound = AmbientSound.values[index];
+      _recall[sound] = recallWith(sound).add(correct: correct);
+    }
+    _studied[id] = [today, ambient.index];
   }
 
   void _record(int id, {required bool correct}) {
@@ -192,8 +241,11 @@ class AppState extends ChangeNotifier {
   void resetProgress() {
     _answers.clear();
     _reviews.clear();
+    _studied.clear();
+    _recall.clear();
     _exams.clear();
     _saveAnswers();
+    _saveRecall();
     _saveExams();
     notifyListeners();
   }
@@ -206,6 +258,17 @@ class AppState extends ChangeNotifier {
     _prefs.setString(
       _kReviews,
       jsonEncode(_reviews.map((id, r) => MapEntry('$id', r.toJson()))),
+    );
+  }
+
+  void _saveRecall() {
+    _prefs.setString(
+      _kStudied,
+      jsonEncode(_studied.map((id, s) => MapEntry('$id', s))),
+    );
+    _prefs.setString(
+      _kRecall,
+      jsonEncode(_recall.map((s, r) => MapEntry(s.name, [r.correct, r.total]))),
     );
   }
 
