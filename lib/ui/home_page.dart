@@ -4,6 +4,7 @@ import '../data/app_state.dart';
 import '../data/models.dart';
 import '../exam/exam.dart';
 import '../exam/exam_rules.dart';
+import '../game/ui/drive_menu_page.dart';
 import 'ad_banner.dart';
 import 'exam_page.dart';
 import 'practice_page.dart';
@@ -94,6 +95,12 @@ class HomePage extends StatelessWidget {
               state: state,
               onStart: () => _startExam(context, state),
             ),
+          ),
+          const _Heading('Thực hành'),
+          _LinkTile(
+            icon: Icons.directions_car_outlined,
+            title: 'Lái xe mô phỏng: sa hình và lái tự do',
+            onTap: () => _open(context, const DriveMenuPage()),
           ),
           const _Heading('Ôn theo chương'),
           for (final chapter in Chapter.values)

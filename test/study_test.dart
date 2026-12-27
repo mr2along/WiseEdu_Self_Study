@@ -56,6 +56,9 @@ class _FakeSpeech extends SpeechService {
 
   @override
   Future<void> stop() async {}
+
+  @override
+  Future<void> dispose() async {}
 }
 
 class _FakeAmbient extends AmbientPlayer {
@@ -214,6 +217,29 @@ void main() {
     expect(speech.spoken.where((s) => s == 'Nội dung câu 2').length, 1);
     expect(state.lastResult(1), isNull);
     expect(find.byTooltip('Nghe tiếp'), findsOneWidget);
+  });
+
+  testWidgets('đổi giọng 6 Hz thì đọc lại câu đang nghe và nhớ lựa chọn', (
+    tester,
+  ) async {
+    final state = await _state(2);
+    final speech = _FakeSpeech();
+    await pumpPage(
+      tester,
+      state,
+      ListenPage(questions: state.questions, speech: speech, background: false),
+    );
+    await tester.pump();
+    expect(speech.theta, isFalse);
+    speech.spoken.clear();
+    await tester.tap(find.text('Giọng đọc 6 Hz'));
+    await tester.pump();
+    expect(speech.theta, isTrue);
+    expect(state.thetaVoice, isTrue);
+    expect(speech.spoken.first, 'Nội dung câu 1');
+    for (var i = 0; i < 12; i++) {
+      await tester.pump(const Duration(seconds: 1));
+    }
   });
 
   test('mọi câu có hình đều có lời tả, và chế độ nghe đủ 600 câu', () async {

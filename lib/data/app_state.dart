@@ -81,6 +81,7 @@ class AppState extends ChangeNotifier {
   static const _kExams = 'exams';
   static const _kAmbient = 'ambient';
   static const _kAmbientVolume = 'ambient_volume';
+  static const _kThetaVoice = 'theta_voice';
   static const _kStudied = 'studied';
   static const _kRecall = 'recall';
   static const _maxExams = 50;
@@ -146,6 +147,13 @@ class AppState extends ChangeNotifier {
       AmbientSound.off;
   set ambient(AmbientSound value) {
     _prefs.setString(_kAmbient, value.name);
+    notifyListeners();
+  }
+
+  /// Đọc câu hỏi bằng giọng lệch 6 Hz giữa hai tai.
+  bool get thetaVoice => _prefs.getBool(_kThetaVoice) ?? false;
+  set thetaVoice(bool value) {
+    _prefs.setBool(_kThetaVoice, value);
     notifyListeners();
   }
 

@@ -51,6 +51,7 @@ class _ListenPageState extends State<ListenPage> {
       start: start < 0 ? 0 : start,
       onQuestion: (q) => state.lastListened = q.id,
     )..addListener(_syncScreen);
+    _player.speech.theta = state.thetaVoice;
     unawaited(_start());
   }
 
@@ -64,6 +65,24 @@ class _ListenPageState extends State<ListenPage> {
       _background = background?..attach(_player);
     }
     _player.play();
+  }
+
+  void _setTheta(bool on) {
+    AppScope.read(context).thetaVoice = on;
+    _player.speech.theta = on;
+    _player.restart();
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            on
+                ? 'Hai tai nghe giọng lệch nhau 6 Hz. Hãy đeo tai nghe hai '
+                      'bên; nghe bằng loa giọng sẽ bị rung.'
+                : 'Đã về giọng đọc thường.',
+          ),
+        ),
+      );
   }
 
   bool _screenOn = false;
@@ -125,25 +144,36 @@ class _ListenPageState extends State<ListenPage> {
           : SafeArea(
               child: Padding(
                 padding: const EdgeInsets.all(12),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  spacing: 24,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 8,
                   children: [
-                    IconButton(
-                      tooltip: 'Câu trước',
-                      icon: const Icon(Icons.skip_previous),
-                      onPressed: _player.previous,
+                    FilterChip(
+                      label: const Text('Giọng đọc 6 Hz'),
+                      selected: state.thetaVoice,
+                      onSelected: _setTheta,
                     ),
-                    IconButton.filled(
-                      tooltip: playing ? 'Tạm dừng' : 'Nghe tiếp',
-                      iconSize: 32,
-                      icon: Icon(playing ? Icons.pause : Icons.play_arrow),
-                      onPressed: playing ? _player.pause : _player.play,
-                    ),
-                    IconButton(
-                      tooltip: 'Câu sau',
-                      icon: const Icon(Icons.skip_next),
-                      onPressed: _player.next,
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      spacing: 24,
+                      children: [
+                        IconButton(
+                          tooltip: 'Câu trước',
+                          icon: const Icon(Icons.skip_previous),
+                          onPressed: _player.previous,
+                        ),
+                        IconButton.filled(
+                          tooltip: playing ? 'Tạm dừng' : 'Nghe tiếp',
+                          iconSize: 32,
+                          icon: Icon(playing ? Icons.pause : Icons.play_arrow),
+                          onPressed: playing ? _player.pause : _player.play,
+                        ),
+                        IconButton(
+                          tooltip: 'Câu sau',
+                          icon: const Icon(Icons.skip_next),
+                          onPressed: _player.next,
+                        ),
+                      ],
                     ),
                   ],
                 ),

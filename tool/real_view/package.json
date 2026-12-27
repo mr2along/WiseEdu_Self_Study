@@ -1,0 +1,10 @@
+{
+  "name": "real-view",
+  "private": true,
+  "license": "UNLICENSED",
+  "scripts": {
+    "build": "esbuild src/main.js --bundle --minify --format=iife --target=chrome79 --legal-comments=eof --outfile=../../assets/real/real.js"
+  },
+  "dependencies": { "three": "0.188.0" },
+  "devDependencies": { "esbuild": "0.28.2" }
+}
