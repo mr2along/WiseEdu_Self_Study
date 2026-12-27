@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Biểu tượng này chỉ được gọi theo tên từ Dart, nên phải giữ lại khi build release. -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@drawable/ic_stat_listen,@drawable/audio_service_*" />
