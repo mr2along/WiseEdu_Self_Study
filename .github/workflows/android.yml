@@ -37,7 +37,7 @@ jobs:
         run: |
           sudo chmod 666 /dev/kvm
           tool/open_on_emulator.sh build/app/outputs/flutter-apk/app-x86_64-release.apk build/emulator \
-            'Bắt đầu học' 'Âm nền' 'Tiếng ồn hồng' '!sleep 3; dumpsys audio | grep -E "AudioPlaybackConfiguration|package=" | grep -vi "session:0 " | head -30; pm list packages -U vn.wiseedu' || true
+            'Bắt đầu học' 'Âm nền' 'Tiếng ồn hồng' '!sleep 4; dumpsys audio | grep AudioPlaybackConfiguration | grep USAGE_MEDIA' 'Nhịp 6 Hz' '!sleep 4; dumpsys audio | grep AudioPlaybackConfiguration | grep USAGE_MEDIA' || true
           python3 -c 'import PIL' || pip install -q pillow
           for f in build/emulator/nut-*.png; do
             python3 -c "from PIL import Image;import sys;i=Image.open(sys.argv[1]).convert('RGB');i.thumbnail((500,900));i.save('/tmp/a.jpg',quality=60)" $f || continue
