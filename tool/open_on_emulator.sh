@@ -77,17 +77,24 @@ for label in "$@"; do
     if crashed "nut-$step"; then exit 1; fi
     continue
   fi
-  "$adb" shell uiautomator dump /sdcard/ui.xml >/dev/null
-  at=$("$adb" exec-out cat /sdcard/ui.xml | python3 -c '
+  # Máy ảo có lúc vẽ chậm, nên tìm lại vài lần trước khi báo lỗi.
+  at=
+  for _ in 1 2 3 4 5; do
+    "$adb" shell uiautomator dump /sdcard/ui.xml >/dev/null || true
+    at=$("$adb" exec-out cat /sdcard/ui.xml | python3 -c '
 import re, sys, xml.etree.ElementTree as tree
 for node in tree.fromstring(sys.stdin.buffer.read()).iter("node"):
     if sys.argv[1] in (node.get("text", "") + node.get("content-desc", "")).split("\n"):
         x1, y1, x2, y2 = map(int, re.findall(r"\d+", node.get("bounds")))
         print((x1 + x2) // 2, (y1 + y2) // 2)
         break
-' "$label")
+' "$label" || true)
+    [ -n "$at" ] && break
+    sleep 10
+  done
   if [ -z "$at" ]; then
     echo "::error::Không thấy nút $label"
+    "$adb" shell dumpsys window | grep mCurrentFocus || true
     exit 1
   fi
   # shellcheck disable=SC2086
