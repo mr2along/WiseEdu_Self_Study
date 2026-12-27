@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/app_state.dart';
 import '../data/models.dart';
 import '../study/study_plan.dart';
+import 'ambient_button.dart';
 import 'question_view.dart';
 
 /// Buổi học hôm nay: người học trả lời, app chấm rồi tự sang câu kế tiếp.
@@ -69,6 +70,7 @@ class _AutoStudyPageState extends State<AutoStudyPage> {
       appBar: AppBar(
         title: const Text('Học hôm nay'),
         actions: [
+          const AmbientButton(),
           if (question != null)
             IconButton(
               tooltip: _auto ? 'Tắt tự chuyển câu' : 'Bật tự chuyển câu',

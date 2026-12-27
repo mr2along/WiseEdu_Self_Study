@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/app_state.dart';
 import '../data/models.dart';
+import 'ambient_button.dart';
 import 'question_view.dart';
 
 /// Ôn từng câu, chấm ngay sau khi chọn.
@@ -56,6 +57,7 @@ class _PracticePageState extends State<PracticePage> {
       appBar: AppBar(
         title: Text(widget.title),
         actions: [
+          const AmbientButton(),
           IconButton(
             tooltip: saved ? 'Bỏ lưu câu này' : 'Lưu câu này',
             icon: Icon(saved ? Icons.bookmark : Icons.bookmark_border),

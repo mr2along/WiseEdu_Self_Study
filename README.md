@@ -6,6 +6,7 @@ App Android ôn thi lý thuyết giấy phép lái xe Việt Nam, viết bằng 
 
 - Học tự động: mỗi ngày app xếp sẵn câu cần ôn và câu mới theo ngày thi, tự chuyển câu, câu sai tự quay lại.
 - Nghe đủ mọi câu của hạng đang chọn, gồm lời tả hình của 318 câu có hình, bằng giọng đọc tiếng Việt có trên máy. Vẫn đọc khi tắt màn hình, có nút điều khiển ở màn hình khóa, và nhớ câu đang nghe dở.
+- Âm nền khi ôn, học tự động và nghe câu hỏi: tiếng ồn hồng hoặc nhịp 6 Hz, mặc định tắt. App so tỉ lệ nhớ từ hôm sau giữa các âm nền. Không quảng cáo là tăng trí nhớ, vì [các nghiên cứu cho kết quả trái ngược](https://pmc.ncbi.nlm.nih.gov/articles/PMC10329717/).
 - Ôn câu hỏi theo sáu chương, chấm ngay sau khi chọn.
 - Thi thử tính giờ theo đúng số câu, thời gian và điểm đạt của từng hạng A1, A, B1, B, C1, C, D.
 - Ôn riêng câu điểm liệt, câu hay sai và câu đã lưu.
@@ -45,7 +46,7 @@ Nhóm 250 câu xe máy, 300 câu B1 và các câu điểm liệt lấy từ ph�
 
 `assets/questions/image_descriptions.json` chứa lời tả hình cho chế độ nghe, viết tay theo số câu và không bị lệnh nhập ở trên ghi đè. Lời tả chỉ nêu những gì nhìn thấy, không nêu tên biển hay đáp án. Khi nhập bộ câu hỏi mới, phải viết lại lời tả; `flutter test` báo lỗi nếu câu có hình nào thiếu.
 
-Hình biển báo được vẽ lại bằng `tools/build_signs.py`.
+Hình biển báo được vẽ lại bằng `tools/build_signs.py`, âm nền được tạo bằng `tools/build_ambient.py`.
 
 ## Lái xe mô phỏng
 

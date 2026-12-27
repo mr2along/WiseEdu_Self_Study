@@ -22,6 +22,7 @@ dependencies:
   webview_flutter_android: ^4.14.1
   audio_service: ^0.18.19
   audio_session: ^0.2.4
+  just_audio: ^0.10.6
 
 dev_dependencies:
   flutter_test:
@@ -37,3 +38,4 @@ flutter:
     - assets/questions/images/
     - assets/signs/
     - assets/real/
+    - assets/audio/
